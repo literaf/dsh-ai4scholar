@@ -23,6 +23,8 @@ describe('workbench browser controls', () => {
     })
     const search = vi.fn()
     const cancel = vi.fn(() => controller.cancel())
+    const openAssistant = vi.fn(() => true)
+    const openZotero = vi.fn(() => true)
     const props: ComponentProps<typeof Ai4ScholarWorkbench> = {
       t: (key, params) =>
         ((zh as Record<string, string>)[key] ?? key).replace(/\{(\w+)\}/g, (_: string, name: string) =>
@@ -53,6 +55,8 @@ describe('workbench browser controls', () => {
       nextPage: vi.fn(),
       selectPaper: vi.fn(),
       openPluginManager: vi.fn(() => false),
+      openAssistant,
+      openZotero,
       edit: vi.fn(),
       save: vi.fn(),
       remove: vi.fn(),
@@ -70,6 +74,10 @@ describe('workbench browser controls', () => {
     const root = createRoot(element)
     try {
       await act(async () => root.render(createElement(Ai4ScholarWorkbench, props)))
+      await act(async () => element.querySelector<HTMLButtonElement>('.ai4s-wb-literature-trigger')?.click())
+      await act(async () => element.querySelector<HTMLButtonElement>('.ai4s-wb-assistant-trigger')?.click())
+      expect(openZotero).toHaveBeenCalledOnce()
+      expect(openAssistant).toHaveBeenCalledOnce()
       const button = element.querySelector<HTMLButtonElement>('button[aria-label="取消"]')!
       await act(async () => button.click())
       expect(cancel).toHaveBeenCalledOnce()

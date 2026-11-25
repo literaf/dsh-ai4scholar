@@ -28,6 +28,10 @@ English | [中文](README_CN.md)
 
 **Search directly in the sidebar.** Open **Ai4Scholar**, choose a source, enter a topic, and search. Browse results beside the selected paper, read its abstract or matching excerpt, and open source/full-text links. The workspace does not call a chat model; arXiv, bioRxiv, and medRxiv also need no AI4Scholar API key. Filters depend on the source, with distinct detail views for patents and excerpts.
 
+**Continue with the research assistant.** Open **AI4Scholar assistant** from the workbench or the conversation header for quick research prompts and a small composer. Suggestions are added to the current native DSH draft without automatic submission, and the assistant follows DSH's default model.
+
+**Open your local literature.** Open **Literature** from the workbench or conversation header to reveal an optional `dsh-zotero` (or compatible `dsh-plugin-zotero`) library in the session-scoped right sidebar. The companion plugin keeps its collection tree, annotations, PDFs and local writes; the conversation literature trail remains the place to audit sources used in the current turn.
+
 **Continue your research in chat.** Ask normally or choose a slash command below. Your model can chain searches, paper lookup, full-text reading, and citation follow-ups, keeping results in the conversation. Configure a chat model in Harness to use this workflow.
 
 ```text

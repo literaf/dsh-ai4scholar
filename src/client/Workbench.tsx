@@ -15,6 +15,10 @@ import type { SearchDraft, WorkbenchState } from './workbench-controller.js'
 import { hasDateSort, hasYearFilter, isCategorySource, isPreprint, WORKBENCH_ID } from '../shared/workbench.js'
 import type { WorkbenchItem, WorkbenchSource } from '../shared/workbench.js'
 import { installWorkbenchStyles } from './workbench-styles.js'
+import { AssistantDock } from './AssistantDock.js'
+import { promptConversation } from './assistant-handoff.js'
+import type { AssistantCopy } from './AssistantDock.js'
+import { showZoteroLibrary, type ZoteroSidebar } from './zotero-handoff.js'
 
 export interface WorkbenchFace extends Ai4ScholarCardFace {
   hooks: Ai4ScholarCardFace['hooks'] & { workbench: CardStore<WorkbenchState> }
@@ -27,6 +31,8 @@ export interface WorkbenchFace extends Ai4ScholarCardFace {
   nextPage(): void
   selectPaper(index: number): void
   openPluginManager(): boolean
+  openAssistant?(): boolean
+  openZotero?(): boolean
 }
 type Props = PropsLocale<'ai4scholar'> & InjectedFace<WorkbenchFace>
 type Translate = Props['t']
@@ -44,6 +50,8 @@ type IconName =
   | 'panel'
   | 'check'
   | 'next'
+  | 'assistant'
+  | 'literature'
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const paths: Record<IconName, string> = {
     search: 'm21 21-5-5M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0',
@@ -60,6 +68,8 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     close: 'm6 6 12 12M6 18 18 6',
     panel: 'M3 3h18v18H3zM14 3v18',
     check: 'm5 12 4 4L19 6',
+    assistant: 'm12 2 1.6 6.4L20 10l-6.4 1.6L12 18l-1.6-6.4L4 10l6.4-1.6L12 2Zm7 14 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z',
+    literature: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16ZM4 5.5v16M8 7h8M8 11h8M8 15h5',
   }
   return (
     <svg
@@ -145,6 +155,36 @@ const contentLabel = (item: WorkbenchItem): Ai4ScholarLocaleKey =>
     : item.kind === 'patent' || item.source === 'google-scholar'
       ? 'wbSummary'
       : 'wbAbstract'
+
+const ASSISTANT_TAB_ID = 'dsh-ai4scholar-assistant'
+const ASSISTANT_TAB_KIND = 'ai4scholar-assistant'
+
+function assistantCopy(t: Translate): AssistantCopy {
+  return {
+    title: t('wbAssistant'),
+    eyebrow: t('wbAssistantEyebrow'),
+    intro: t('wbAssistantIntro'),
+    context: t('wbAssistantContext'),
+    model: t('wbAssistantModel'),
+    modelHint: t('wbAssistantModelHint'),
+    placeholder: t('wbAssistantPlaceholder'),
+    send: t('wbAssistantSend'),
+    filled: t('wbAssistantFilled'),
+    copied: t('wbAssistantCopied'),
+    unavailable: t('wbAssistantUnavailable'),
+    busy: t('wbAssistantBusy'),
+    suggestions: [t('wbAssistantSuggestionOne'), t('wbAssistantSuggestionTwo'), t('wbAssistantSuggestionThree')],
+  }
+}
+
+interface AssistantSidebar extends ZoteroSidebar {}
+
+function showAssistant(right: AssistantSidebar | undefined, sessionId: string): boolean {
+  if (right?.mounted?.getSnapshot() !== sessionId) return false
+  right.openTab(ASSISTANT_TAB_KIND)
+  if (!right.isExpanded()) right.toggleExpanded()
+  return true
+}
 
 function Detail({ item, query, t, onClose }: { item: WorkbenchItem; query: string; t: Translate; onClose(): void }) {
   const [copy, setCopy] = useState<'copied' | 'error' | undefined>()
@@ -561,6 +601,14 @@ export function Ai4ScholarWorkbench(props: Props) {
             <Icon name={settings ? 'back' : 'settings'} size={16} />
             {t(settings ? 'wbBack' : 'wbSettings')}
           </button>
+          {props.openZotero ? <button type="button" className="ai4s-wb-button ai4s-wb-literature-trigger" onClick={() => { props.openZotero?.() }}>
+            <Icon name="literature" size={16} />
+            {t('wbLiterature')}
+          </button> : null}
+          {props.openAssistant ? <button type="button" className="ai4s-wb-button ai4s-wb-assistant-trigger" onClick={() => { props.openAssistant?.() }}>
+            <Icon name="assistant" size={16} />
+            {t('wbAssistant')}
+          </button> : null}
           <UpdateCheck t={t} openPluginManager={props.openPluginManager} />
         </div>
       </header>
@@ -1073,6 +1121,18 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
       navigation.openBundle('dsh-ai4scholar')
       return true
     },
+    openAssistant: () => {
+      const sessions = ctx.get('sessions') as unknown as { list?: { getSnapshot(): { current?: string } } } | undefined
+      const sessionId = sessions?.list?.getSnapshot().current
+      const right = ctx.get('sidebarRight' as never) as unknown as AssistantSidebar | undefined
+      return !!sessionId && showAssistant(right, sessionId)
+    },
+    openZotero: () => {
+      const sessions = ctx.get('sessions') as unknown as { list?: { getSnapshot(): { current?: string } } } | undefined
+      const sessionId = sessions?.list?.getSnapshot().current
+      const right = ctx.get('sidebarRight' as never) as unknown as ZoteroSidebar | undefined
+      return !!sessionId && showZoteroLibrary(right, sessionId)
+    },
   }
   const slots = ctx.slots as unknown as WorkbenchSlots
   slots.inject('main', () =>
@@ -1084,4 +1144,65 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
       ({ size }) => <Icon name="search" size={size ?? 20} />,
     ),
   )
+
+  // The assistant is a separate right-side surface so search results and the
+  // native conversation can stay visible together. It only prepares a draft;
+  // the host remains responsible for model selection, sending and receipts.
+  const inject = (ctx as unknown as { inject?: (names: string[], callback: (child: ClientContext) => void) => unknown }).inject
+  if (typeof inject !== 'function') return
+  inject.call(ctx, ['sidebarRightTabs', 'sidebarRight'], child => {
+    const tabs = child.get('sidebarRightTabs' as never) as unknown as {
+      register(definition: { id: string; kind: string; keepMounted?: boolean; priority?: 'extension'; title(address: string): string; guide?: Array<{ id: string; order: number; title(): string; description?(): string; icon?: ComponentType<object> }> }): () => void
+    }
+    child.effect(() => tabs.register({ id: ASSISTANT_TAB_ID, kind: ASSISTANT_TAB_KIND, keepMounted: true, priority: 'extension', title: () => 'AI4Scholar 助手',
+      guide: [{ id: 'assistant', order: 55, title: () => 'AI4Scholar 助手', description: () => '把检索结果带回当前对话继续分析' }] }), 'ai4scholar: assistant tab type')
+    const Body = ({ sessionId }: { sessionId: string }) => {
+      const t = ctx.locale.bind(NS) as unknown as Translate
+      const list = (ctx.get('sessions') as unknown as { list?: { getSnapshot(): { byId?: Record<string, { displayTitle?: string }> } } } | undefined)?.list?.getSnapshot()
+      const title = list?.byId?.[sessionId]?.displayTitle ?? t('wbAssistantContext')
+      return <div className="ai4s-wb ai4s-wb-assistant-host"><AssistantDock copy={assistantCopy(t)} contextValue={title} onSend={(text) => promptConversation(ctx, sessionId, text)}/></div>
+    }
+    const assistantSlots = ctx.slots as unknown as {
+      inject(name: string, callback: () => () => void): () => void
+      register(options: { name: string; key?: string; id?: string; order?: number }, component: ComponentType<any>): () => void
+    }
+    assistantSlots.inject('sidebar.right.pane.tab', () => assistantSlots.register({ name: 'sidebar.right.pane.tab', key: ASSISTANT_TAB_ID }, Body))
+
+    const OpenLiterature = ({ sessionId }: { sessionId: string }) => {
+      const t = ctx.locale.bind(NS) as unknown as Translate
+      const right = child.get('sidebarRight' as never) as unknown as ZoteroSidebar | undefined
+      return <button
+        type="button"
+        className="ai4s-conversation-literature-button"
+        title={t('wbLiterature')}
+        aria-label={t('wbLiterature')}
+        onClick={() => { showZoteroLibrary(right, sessionId) }}
+      >
+        <Icon name="literature" size={16} />
+      </button>
+    }
+    const OpenAssistant = ({ sessionId }: { sessionId: string }) => {
+      const t = ctx.locale.bind(NS) as unknown as Translate
+      const right = child.get('sidebarRight' as never) as unknown as AssistantSidebar | undefined
+      return <button
+        type="button"
+        className="ai4s-conversation-assistant-button"
+        title={t('wbAssistant')}
+        aria-label={t('wbAssistant')}
+        onClick={() => { showAssistant(right, sessionId) }}
+      >
+        <Icon name="assistant" size={16} />
+      </button>
+    }
+    assistantSlots.inject('conversation.session.header.actions', () => assistantSlots.register({
+      name: 'conversation.session.header.actions',
+      id: 'ai4scholar-assistant',
+      order: 57,
+    }, OpenAssistant))
+    assistantSlots.inject('conversation.session.header.actions', () => assistantSlots.register({
+      name: 'conversation.session.header.actions',
+      id: 'ai4scholar-literature',
+      order: 58,
+    }, OpenLiterature))
+  })
 }

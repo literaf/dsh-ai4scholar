@@ -163,6 +163,33 @@ export const WORKBENCH_CSS = `
 .ai4s-wb-empty p{font-size:12px}
 .ai4s-wb-settings{max-width:1000px;width:100%;margin:12px auto}
 .ai4s-wb-settings .ai4s-page{padding:0}
+.ai4s-wb-assistant-trigger,.ai4s-wb-literature-trigger{color:var(--wb-text)}
+.ai4s-wb-literature-trigger{border-color:color-mix(in srgb,#4b7cf5 30%,var(--wb-border));background:color-mix(in srgb,#4b7cf5 7%,transparent)}
+.ai4s-conversation-literature-button,.ai4s-conversation-assistant-button{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+.ai4s-conversation-literature-button:hover,.ai4s-conversation-assistant-button:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}
+.ai4s-conversation-literature-button:focus-visible,.ai4s-conversation-assistant-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.ai4s-wb-assistant-host{padding:0;overflow:auto;background:var(--wb-bg)}
+.ai4s-assistant{display:flex;flex-direction:column;gap:16px;min-height:100%;padding:20px 16px 18px;color:var(--wb-text);background:linear-gradient(180deg,color-mix(in srgb,var(--wb-text) 2%,var(--wb-bg)),var(--wb-bg) 42%)}
+.ai4s-assistant-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ai4s-assistant-title{display:flex;align-items:center;gap:10px;min-width:0}
+.ai4s-assistant-icon{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:11px;background:color-mix(in srgb,#4b7cf5 12%,var(--wb-bg));color:#4b7cf5;box-shadow:0 5px 15px #4b7cf51c}
+.ai4s-assistant-title small{display:block;color:var(--wb-muted);font-size:11px;line-height:1.4}
+.ai4s-assistant-title h1{font-size:17px;font-weight:600;line-height:1.35;letter-spacing:-.15px}
+.ai4s-assistant-model{display:inline-flex;align-items:center;min-height:26px;max-width:145px;padding:4px 8px;border:1px solid var(--wb-border);border-radius:999px;color:var(--wb-muted);font-size:10px;line-height:1.3;text-align:right}
+.ai4s-assistant-intro{color:var(--wb-muted);font-size:12px;line-height:1.7}
+.ai4s-assistant-context{display:flex;align-items:center;gap:8px;min-width:0;padding:9px 10px;border:1px solid var(--wb-border);border-radius:10px;background:color-mix(in srgb,var(--wb-text) 2%,transparent);font-size:11px;color:var(--wb-muted)}
+.ai4s-assistant-context strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--wb-text);font-weight:500}
+.ai4s-assistant-suggestions{display:flex;flex-direction:column;gap:7px}
+.ai4s-assistant-suggestions button{padding:9px 11px;border:1px solid var(--wb-border);border-radius:10px;background:transparent;color:var(--wb-text);font-size:11.5px;line-height:1.5;text-align:left;transition:background-color .15s,border-color .15s,transform .15s}
+.ai4s-assistant-suggestions button:hover{background:var(--wb-hover);border-color:color-mix(in srgb,#4b7cf5 40%,var(--wb-border));transform:translateY(-1px)}
+.ai4s-assistant-compose{display:flex;flex-direction:column;gap:8px;margin-top:auto;padding:10px;border:1px solid var(--wb-border);border-radius:14px;background:var(--wb-bg);box-shadow:0 8px 22px #1018280b}
+.ai4s-assistant-compose textarea{width:100%;min-height:104px;resize:vertical;padding:8px 9px;border:0;outline:none;background:transparent;color:var(--wb-text);font-size:12px;line-height:1.7}
+.ai4s-assistant-compose textarea::placeholder{color:var(--wb-muted)}
+.ai4s-assistant-compose-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;border-top:1px solid var(--wb-rule);color:var(--wb-muted);font-size:10px;line-height:1.4}
+.ai4s-assistant-compose-foot>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai4s-assistant-compose-foot .ai4s-wb-button{min-height:30px;padding:4px 9px;font-size:11px}
+.ai4s-assistant-receipt{min-height:17px;margin:0;color:var(--wb-muted);font-size:11px;line-height:1.5;opacity:0;transform:translateY(3px);transition:opacity .18s,transform .18s}
+.ai4s-assistant-receipt[data-visible=true]{opacity:1;transform:none}
 @container ai4s-workbench (max-width:880px){
   .ai4s-wb-source,.ai4s-wb-preprints{font-size:12px;padding:6px 9px;min-height:34px}
   .ai4s-wb-source svg{width:15px;height:15px}

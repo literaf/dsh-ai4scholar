@@ -4,6 +4,10 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+### Added
+- Add a right-side research assistant with contextual prompts, quick suggestions, native conversation draft handoff and visible DSH default-model status. Suggestions never submit automatically.
+- Add Literature entry points in the workbench and conversation header. They reveal an optional `dsh-zotero` or compatible `dsh-plugin-zotero` session-scoped library in the right sidebar while the conversation literature trail remains the provenance surface.
+
 ## [0.7.1] - 2026-11-24
 
 ### Changed
