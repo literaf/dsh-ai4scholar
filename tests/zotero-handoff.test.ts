@@ -1,64 +1,47 @@
 import { describe, expect, it, vi } from 'vitest'
-import { showZoteroLibrary, ZOTERO_COMPAT_TAB_KIND, ZOTERO_LIBRARY_TAB_KIND } from '../src/client/zotero-handoff.js'
+import { showZoteroLibrary } from '../src/client/zotero-handoff.js'
+import { ZOTERO_TAB_KIND } from '../src/shared/zotero.js'
 
-const sidebar = (options: {
-  mounted?: string
-  expanded?: boolean
-  tabs?: Array<{ sessionId?: string; kind?: string }>
-} = {}) => {
-  const base = {
-    mounted: { getSnapshot: () => options.mounted },
-    openTab: vi.fn(),
-    isExpanded: vi.fn(() => options.expanded ?? false),
-    toggleExpanded: vi.fn(),
-  }
-  return options.tabs === undefined
-    ? base
-    : { ...base, openTabs: { getSnapshot: () => options.tabs! } }
-}
+const sidebar = (mounted?: string) => ({
+  mounted: { getSnapshot: () => mounted },
+  openTab: vi.fn(),
+  isExpanded: vi.fn(() => false),
+  toggleExpanded: vi.fn(),
+})
 
-describe('zotero library handoff', () => {
-  it('opens and expands the companion library for the visible session', () => {
-    const right = sidebar({
-      mounted: 'session-1',
-      tabs: [{ sessionId: 'session-1', kind: ZOTERO_LIBRARY_TAB_KIND }],
-    })
+describe('standalone Zotero library handoff', () => {
+  it('opens and expands AI4Scholar’s own tab for the visible session', () => {
+    const right = sidebar('session-1')
 
     expect(showZoteroLibrary(right, 'session-1')).toBe(true)
-    expect(right.openTab).toHaveBeenCalledWith(ZOTERO_LIBRARY_TAB_KIND)
+    expect(right.openTab).toHaveBeenCalledWith(ZOTERO_TAB_KIND)
     expect(right.toggleExpanded).toHaveBeenCalledOnce()
   })
 
   it('does not open a panel mounted for another conversation', () => {
-    const right = sidebar({ mounted: 'session-2' })
+    const right = sidebar('session-2')
 
     expect(showZoteroLibrary(right, 'session-1')).toBe(false)
     expect(right.openTab).not.toHaveBeenCalled()
   })
 
-  it('reports an unavailable companion when the tab registry does not contain Zotero', () => {
-    const right = sidebar({ mounted: 'session-1', tabs: [] })
+  it('still opens on hosts that do not expose a mounted-session snapshot', () => {
+    const right = {
+      openTab: vi.fn(),
+      isExpanded: vi.fn(() => true),
+      toggleExpanded: vi.fn(),
+    }
 
-    expect(showZoteroLibrary(right, 'session-1')).toBe(false)
-    expect(right.openTab).toHaveBeenNthCalledWith(1, ZOTERO_LIBRARY_TAB_KIND)
-    expect(right.openTab).toHaveBeenNthCalledWith(2, ZOTERO_COMPAT_TAB_KIND)
+    expect(showZoteroLibrary(right, 'session-1')).toBe(true)
+    expect(right.openTab).toHaveBeenCalledWith(ZOTERO_TAB_KIND)
     expect(right.toggleExpanded).not.toHaveBeenCalled()
   })
 
-  it('falls back to the older dsh-plugin-zotero tab kind', () => {
-    const right = sidebar({ mounted: 'session-1', tabs: [{ sessionId: 'session-1', kind: ZOTERO_COMPAT_TAB_KIND }] })
+  it('fails safely when the host rejects the tab opener', () => {
+    const right = sidebar('session-1')
+    right.openTab.mockImplementation(() => { throw new Error('unavailable') })
 
-    expect(showZoteroLibrary(right, 'session-1')).toBe(true)
-    expect(right.openTab).toHaveBeenNthCalledWith(1, ZOTERO_LIBRARY_TAB_KIND)
-    expect(right.openTab).toHaveBeenNthCalledWith(2, ZOTERO_COMPAT_TAB_KIND)
-    expect(right.toggleExpanded).toHaveBeenCalledOnce()
-  })
-
-  it('keeps best-effort compatibility with hosts without a tab inventory', () => {
-    const right = sidebar({ mounted: 'session-1' })
-    delete (right as { openTabs?: unknown }).openTabs
-
-    expect(showZoteroLibrary(right, 'session-1')).toBe(true)
-    expect(right.toggleExpanded).toHaveBeenCalledOnce()
+    expect(showZoteroLibrary(right, 'session-1')).toBe(false)
+    expect(right.toggleExpanded).not.toHaveBeenCalled()
   })
 })

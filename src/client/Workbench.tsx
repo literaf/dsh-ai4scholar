@@ -19,6 +19,10 @@ import { AssistantDock } from './AssistantDock.js'
 import { promptConversation } from './assistant-handoff.js'
 import type { AssistantCopy } from './AssistantDock.js'
 import { showZoteroLibrary, type ZoteroSidebar } from './zotero-handoff.js'
+import { ZoteroLibraryDock } from './ZoteroLibraryDock.js'
+import type { ZoteroLibraryCopy } from './ZoteroLibraryDock.js'
+import { ZoteroLibraryController } from './zotero-controller.js'
+import { ZOTERO_TAB_ID, ZOTERO_TAB_KIND } from '../shared/zotero.js'
 
 export interface WorkbenchFace extends Ai4ScholarCardFace {
   hooks: Ai4ScholarCardFace['hooks'] & { workbench: CardStore<WorkbenchState> }
@@ -174,6 +178,37 @@ function assistantCopy(t: Translate): AssistantCopy {
     unavailable: t('wbAssistantUnavailable'),
     busy: t('wbAssistantBusy'),
     suggestions: [t('wbAssistantSuggestionOne'), t('wbAssistantSuggestionTwo'), t('wbAssistantSuggestionThree')],
+  }
+}
+
+function zoteroCopy(t: Translate): ZoteroLibraryCopy {
+  return {
+    title: t('wbZoteroTitle'),
+    eyebrow: t('wbZoteroEyebrow'),
+    connected: t('wbZoteroConnected'),
+    offline: t('wbZoteroOffline'),
+    connectHint: t('wbZoteroConnectHint'),
+    refresh: t('wbZoteroRefresh'),
+    search: t('wbZoteroSearch'),
+    collections: t('wbZoteroCollections'),
+    myLibrary: t('wbZoteroMyLibrary'),
+    allItems: t('wbZoteroAllItems'),
+    itemCount: t('wbZoteroItemCount'),
+    noItems: t('wbZoteroNoItems'),
+    noCollections: t('wbZoteroNoCollections'),
+    loading: t('wbZoteroLoading'),
+    selectHint: t('wbZoteroSelectHint'),
+    open: t('wbZoteroOpen'),
+    copy: t('wbZoteroCopy'),
+    copied: t('wbZoteroCopied'),
+    abstract: t('wbZoteroAbstract'),
+    attachments: t('wbZoteroAttachments'),
+    readPdf: t('wbZoteroReadPdf'),
+    closePdf: t('wbClose'),
+    notes: t('wbZoteroNotes'),
+    previous: t('wbZoteroPrevious'),
+    next: t('wbZoteroNext'),
+    page: t('wbZoteroPage'),
   }
 }
 
@@ -1096,7 +1131,20 @@ interface WorkbenchSlots {
 }
 export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace): void {
   const controller = new WorkbenchController()
+  const zoteroControllers = new Map<string, ZoteroLibraryController>()
+  const zoteroControllerFor = (sessionId: string): ZoteroLibraryController => {
+    let library = zoteroControllers.get(sessionId)
+    if (!library) {
+      library = new ZoteroLibraryController()
+      zoteroControllers.set(sessionId, library)
+    }
+    return library
+  }
   ctx.effect(() => () => controller.dispose(), 'ai4scholar: workbench state')
+  ctx.effect(() => () => {
+    for (const library of zoteroControllers.values()) library.dispose()
+    zoteroControllers.clear()
+  }, 'ai4scholar: Zotero workbench state')
   ctx.effect(() => installWorkbenchStyles(), 'ai4scholar: workbench styles')
   const face: WorkbenchFace = {
     ...settings,
@@ -1156,6 +1204,8 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
     }
     child.effect(() => tabs.register({ id: ASSISTANT_TAB_ID, kind: ASSISTANT_TAB_KIND, keepMounted: true, priority: 'extension', title: () => 'AI4Scholar 助手',
       guide: [{ id: 'assistant', order: 55, title: () => 'AI4Scholar 助手', description: () => '把检索结果带回当前对话继续分析' }] }), 'ai4scholar: assistant tab type')
+    child.effect(() => tabs.register({ id: ZOTERO_TAB_ID, kind: ZOTERO_TAB_KIND, keepMounted: true, priority: 'extension', title: () => 'AI4Scholar 文献',
+      guide: [{ id: 'zotero', order: 56, title: () => 'AI4Scholar 文献', description: () => '浏览本机 Zotero 文库并回到当前对话' }] }), 'ai4scholar: Zotero tab type')
     const Body = ({ sessionId }: { sessionId: string }) => {
       const t = ctx.locale.bind(NS) as unknown as Translate
       const list = (ctx.get('sessions') as unknown as { list?: { getSnapshot(): { byId?: Record<string, { displayTitle?: string }> } } } | undefined)?.list?.getSnapshot()
@@ -1167,6 +1217,11 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
       register(options: { name: string; key?: string; id?: string; order?: number }, component: ComponentType<any>): () => void
     }
     assistantSlots.inject('sidebar.right.pane.tab', () => assistantSlots.register({ name: 'sidebar.right.pane.tab', key: ASSISTANT_TAB_ID }, Body))
+    const ZoteroBody = ({ sessionId }: { sessionId: string }) => {
+      const t = ctx.locale.bind(NS) as unknown as Translate
+      return <div className="ai4s-wb ai4s-wb-zotero-host"><ZoteroLibraryDock copy={zoteroCopy(t)} controller={zoteroControllerFor(sessionId)} /></div>
+    }
+    assistantSlots.inject('sidebar.right.pane.tab', () => assistantSlots.register({ name: 'sidebar.right.pane.tab', key: ZOTERO_TAB_ID }, ZoteroBody))
 
     const OpenLiterature = ({ sessionId }: { sessionId: string }) => {
       const t = ctx.locale.bind(NS) as unknown as Translate

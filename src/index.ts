@@ -18,6 +18,7 @@ import { buildGuidance } from './prompt.js'
 import { CreditLedger, makeCreditsFolder, makeCredentialResolvers } from './runtime.js'
 import { applyKeyRevealRoute } from './key-reveal.js'
 import { applyWorkbenchRoute } from './workbench.js'
+import { applyZoteroRoute } from './zotero-route.js'
 import { applyUpdateRoute } from './update.js'
 import { applyCommandCardRoute } from './command-card.js'
 import type { Runtime } from './runtime.js'
@@ -327,6 +328,7 @@ export function apply(ctx: Context, config: Config): void {
     }
   })
   applyWorkbenchRoute(ctx, runtime, defaults)
+  applyZoteroRoute(ctx)
   applyUpdateRoute(ctx, VERSION)
   const status = [
     `默认检索来源：${defaults.length ? defaults.join('、') : '未启用论文检索来源'}`,
