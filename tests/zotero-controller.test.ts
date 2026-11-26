@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ZoteroLibraryController } from '../src/client/zotero-controller.js'
-import type { ZoteroItemDetail, ZoteroItemsResult } from '../src/shared/zotero.js'
+import type { ZoteroItemDetail, ZoteroItemSummary, ZoteroItemsResult } from '../src/shared/zotero.js'
 type Fetcher = ConstructorParameters<typeof ZoteroLibraryController>[0]
 
 const detail: ZoteroItemDetail = {
@@ -16,7 +16,8 @@ const detail: ZoteroItemDetail = {
   hasPdf: true,
   collections: ['ROOT0001'],
   attachments: [{ key: 'PDF00001', title: 'paper.pdf', filename: 'paper.pdf', contentType: 'application/pdf', isPdf: true }],
-  notes: 0,
+  notes: [],
+  annotations: [],
 }
 
 describe('Zotero library controller', () => {
@@ -56,5 +57,23 @@ describe('Zotero library controller', () => {
       expect.objectContaining({ collection: 'ROOT0001', q: undefined }),
       expect.objectContaining({ collection: 'ROOT0001', q: 'methods' }),
     ])
+  })
+
+  it('loads extracted text when the reader switches PDF attachments', async () => {
+    const fetcher: Fetcher = async <T>(action: string, query: Record<string, string | number | undefined>): Promise<T> => {
+      if (action === 'status') return { connected: true } as T
+      if (action === 'collections') return [] as T
+      if (action === 'items') {
+        const item: ZoteroItemSummary = { key: detail.key, title: detail.title, creators: detail.creators, ...(detail.year ? { year: detail.year } : {}), itemType: detail.itemType, ...(detail.venue ? { venue: detail.venue } : {}), ...(detail.doi ? { doi: detail.doi } : {}), tags: detail.tags, childCount: detail.childCount, hasPdf: true, abstract: 'Evidence' }
+        return { items: [item], total: 1, offset: 0, limit: 40 } as ZoteroItemsResult as T
+      }
+      if (action === 'item') return { ...detail, attachments: [{ ...detail.attachments[0]!, key: 'PDF00001' }, { ...detail.attachments[0]!, key: 'PDF00002' }] } as T
+      if (action === 'fulltext') return { attachmentKey: query.key, content: `Text for ${query.key}` } as T
+      return detail as T
+    }
+    const controller = new ZoteroLibraryController(fetcher)
+    await controller.attach()
+    await controller.loadFulltext('PDF00002')
+    expect(controller.store.getSnapshot().detail?.fulltext).toEqual({ attachmentKey: 'PDF00002', content: 'Text for PDF00002' })
   })
 })

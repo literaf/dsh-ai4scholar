@@ -7,6 +7,9 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 ### Added
 - Add a right-side research assistant with contextual prompts, quick suggestions, native conversation draft handoff and visible DSH default-model status. Suggestions never submit automatically.
 - Add a standalone Literature workspace in the workbench and conversation header. It connects directly to Zotero's loopback Local API, keeps the library panel session-scoped, and leaves the conversation literature trail as the provenance surface.
+- Extend the Literature workspace with an embedded reader, per-PDF annotations and extracted text, session-scoped research sets, and direct evidence handoff to the native assistant draft.
+- Add explicit Zotero Local API authorization and version-guarded library writes for notes, tags, collection membership, and collections. Writes remain user-triggered and require confirmation in the panel.
+- Add offline route and research-set tests covering Zotero response normalization, write headers, full-text/annotation loading, and evidence prompt construction. No live Zotero Desktop write was run in CI.
 
 ## [0.7.1] - 2026-11-24
 

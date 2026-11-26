@@ -71,6 +71,69 @@ describe('standalone Zotero route', () => {
     await expect(response.json()).resolves.toMatchObject({ ok: true, value: { connected: false, message: 'connection refused' } })
   })
 
+  it('returns notes, PDF annotations and extracted full text for an item', async () => {
+    const { route } = routeFixture()
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/items/ITEM0001')) return new Response(JSON.stringify({
+        key: 'ITEM0001', version: 7, meta: { parsedDate: '2024-03-01', numChildren: 2 }, data: {
+          itemType: 'journalArticle', title: 'A local paper', creators: [{ name: 'Ada Lovelace' }], collections: ['ROOT0001'],
+        },
+      }), { headers: { 'content-type': 'application/json' } })
+      if (url.includes('/items/ITEM0001/children')) return new Response(JSON.stringify([
+        { key: 'PDF00001', version: 8, data: { itemType: 'attachment', filename: 'paper.pdf', contentType: 'application/pdf' } },
+        { key: 'NOTE0001', version: 9, data: { itemType: 'note', parentItem: 'ITEM0001', note: '<p>Read this result.</p>' } },
+      ]), { headers: { 'content-type': 'application/json' } })
+      if (url.includes('/items/PDF00001/children')) return new Response(JSON.stringify([
+        { key: 'ANN00001', version: 10, data: { itemType: 'annotation', annotationType: 'highlight', annotationText: 'Important result', annotationPageLabel: '4', annotationSortIndex: '00004|000000|00000' } },
+      ]), { headers: { 'content-type': 'application/json' } })
+      if (url.includes('/items/PDF00001/fulltext')) return new Response(JSON.stringify({ content: 'Extracted paper text', indexedPages: 5, indexedChars: 20 }), { headers: { 'content-type': 'application/json' } })
+      throw new Error(`unexpected URL ${url}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+
+    const response = await route.fetch(new Request('http://dsh.local/api/ai4scholar/zotero?action=item&key=ITEM0001'))
+    await expect(response.json()).resolves.toMatchObject({
+      ok: true,
+      value: {
+        notes: [{ key: 'NOTE0001', note: '<p>Read this result.</p>', parentItem: 'ITEM0001' }],
+        annotations: [{ key: 'ANN00001', text: 'Important result', pageLabel: '4', attachmentKey: 'PDF00001' }],
+        fulltext: { attachmentKey: 'PDF00001', content: 'Extracted paper text', indexedPages: 5 },
+      },
+    })
+  })
+
+  it('authorizes writes and sends Zotero optimistic-concurrency headers', async () => {
+    const { route } = routeFixture()
+    const requests: Request[] = []
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init)
+      requests.push(request)
+      const url = request.url
+      if (url.includes('/local/authorize')) return new Response(JSON.stringify({ key: 'write-key', remember: false }), { headers: { 'content-type': 'application/json' } })
+      if (url.includes('/users/0/items?limit=1')) return new Response('[]', { headers: { 'zotero-server-id': 'server-1', 'content-type': 'application/json' } })
+      if (request.method === 'POST' && url.endsWith('/users/0/items')) return new Response(JSON.stringify({ successful: { '0': { key: 'NOTE0001' } } }), { headers: { 'last-modified-version': '11', 'content-type': 'application/json' } })
+      if (request.method === 'PATCH') return new Response(null, { status: 204, headers: { 'last-modified-version': '12' } })
+      throw new Error(`unexpected request ${request.method} ${url}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+
+    const auth = await route.fetch(new Request('http://dsh.local/api/ai4scholar/zotero?action=authorize', { method: 'POST', body: '{}' }))
+    await expect(auth.json()).resolves.toMatchObject({ ok: true, value: { authorized: true, remember: false } })
+    const create = await route.fetch(new Request('http://dsh.local/api/ai4scholar/zotero?action=create-note', { method: 'POST', body: JSON.stringify({ parentItem: 'ITEM0001', note: 'A note' }) }))
+    await expect(create.json()).resolves.toMatchObject({ ok: true, value: { committed: true } })
+    const update = await route.fetch(new Request('http://dsh.local/api/ai4scholar/zotero?action=update-tags', { method: 'PATCH', body: JSON.stringify({ key: 'ITEM0001', version: 7, tags: ['keep', 'review'] }) }))
+    await expect(update.json()).resolves.toMatchObject({ ok: true, value: { committed: true, key: 'ITEM0001', tags: ['keep', 'review'] } })
+    const patchRequest = requests.find((request) => request.method === 'PATCH')
+    expect(patchRequest?.headers.get('Zotero-Server-ID')).toBe('server-1')
+    expect(patchRequest?.headers.get('Zotero-API-Key')).toBe('write-key')
+    expect(patchRequest?.headers.get('If-Unmodified-Since-Version')).toBe('7')
+    await expect(patchRequest?.json()).resolves.toEqual({ tags: [{ tag: 'keep' }, { tag: 'review' }] })
+    const createRequest = requests.find((request) => request.method === 'POST' && request.url.endsWith('/users/0/items'))
+    expect(createRequest?.headers.get('Zotero-Write-Token')).toMatch(/^[A-Za-z0-9]{5,32}$/u)
+    await expect(createRequest?.json()).resolves.toEqual([{ itemType: 'note', parentItem: 'ITEM0001', note: 'A note' }])
+  })
+
   it('streams an attachment through the authenticated host route', async () => {
     const { route } = routeFixture()
     const fetch = vi.fn(async () => new Response('pdf-bytes', {

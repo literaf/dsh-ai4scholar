@@ -12,6 +12,8 @@ export interface ZoteroStatus {
   connected: boolean
   apiVersion?: string
   zoteroVersion?: string
+  serverId?: string
+  writeAuthorized?: boolean
   message?: string
 }
 
@@ -24,6 +26,7 @@ export interface ZoteroCollection {
 
 export interface ZoteroItemSummary {
   key: string
+  version?: number
   title: string
   creators: string[]
   year?: string
@@ -38,17 +41,49 @@ export interface ZoteroItemSummary {
 
 export interface ZoteroAttachment {
   key: string
+  version?: number
   title: string
   filename?: string
   contentType?: string
   isPdf: boolean
 }
 
+export interface ZoteroNote {
+  key: string
+  version?: number
+  title: string
+  note: string
+  parentItem?: string
+  tags: string[]
+}
+
+export interface ZoteroAnnotation {
+  key: string
+  version?: number
+  attachmentKey: string
+  type: string
+  text: string
+  comment: string
+  color: string
+  pageLabel: string
+  sortIndex: string
+  position?: { pageIndex: number; rects: number[][] }
+}
+
+export interface ZoteroFulltext {
+  attachmentKey: string
+  content: string
+  indexedPages?: number
+  indexedChars?: number
+}
+
 export interface ZoteroItemDetail extends ZoteroItemSummary {
   url?: string
   collections: string[]
   attachments: ZoteroAttachment[]
-  notes: number
+  notes: ZoteroNote[]
+  annotations: ZoteroAnnotation[]
+  fulltext?: ZoteroFulltext
 }
 
 export interface ZoteroItemsResult {

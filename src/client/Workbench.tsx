@@ -22,6 +22,7 @@ import { showZoteroLibrary, type ZoteroSidebar } from './zotero-handoff.js'
 import { ZoteroLibraryDock } from './ZoteroLibraryDock.js'
 import type { ZoteroLibraryCopy } from './ZoteroLibraryDock.js'
 import { ZoteroLibraryController } from './zotero-controller.js'
+import { ResearchSetController } from './research-sets.js'
 import { ZOTERO_TAB_ID, ZOTERO_TAB_KIND } from '../shared/zotero.js'
 
 export interface WorkbenchFace extends Ai4ScholarCardFace {
@@ -209,6 +210,47 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     previous: t('wbZoteroPrevious'),
     next: t('wbZoteroNext'),
     page: t('wbZoteroPage'),
+    libraryTab: t('wbZoteroLibraryTab'),
+    readerTab: t('wbZoteroReaderTab'),
+    setsTab: t('wbZoteroSetsTab'),
+    authorize: t('wbZoteroAuthorize'),
+    authorized: t('wbZoteroAuthorized'),
+    authorizeHint: t('wbZoteroAuthorizeHint'),
+    addEvidence: t('wbZoteroAddEvidence'),
+    evidenceAdded: t('wbZoteroEvidenceAdded'),
+    sendEvidence: t('wbZoteroSendEvidence'),
+    sentEvidence: t('wbZoteroSentEvidence'),
+    tags: t('wbZoteroTags'),
+    saveTags: t('wbZoteroSaveTags'),
+    tagsPlaceholder: t('wbZoteroTagsPlaceholder'),
+    newNote: t('wbZoteroNewNote'),
+    notePlaceholder: t('wbZoteroNotePlaceholder'),
+    createNote: t('wbZoteroCreateNote'),
+    editNote: t('wbZoteroEditNote'),
+    saveNote: t('wbZoteroSaveNote'),
+    deleteNote: t('wbZoteroDeleteNote'),
+    noteSaved: t('wbZoteroNoteSaved'),
+    noNotes: t('wbZoteroNoNotes'),
+    annotations: t('wbZoteroAnnotations'),
+    noAnnotations: t('wbZoteroNoAnnotations'),
+    fullText: t('wbZoteroFullText'),
+    noFullText: t('wbZoteroNoFullText'),
+    addAnnotation: t('wbZoteroAddAnnotation'),
+    addFullText: t('wbZoteroAddFullText'),
+    newSet: t('wbZoteroNewSet'),
+    setNamePlaceholder: t('wbZoteroSetNamePlaceholder'),
+    createSet: t('wbZoteroCreateSet'),
+    noSets: t('wbZoteroNoSets'),
+    evidence: t('wbZoteroEvidence'),
+    removeEvidence: t('wbZoteroRemoveEvidence'),
+    deleteSet: t('wbZoteroDeleteSet'),
+    sendSet: t('wbZoteroSendSet'),
+    sentSet: t('wbZoteroSentSet'),
+    newCollection: t('wbZoteroNewCollection'),
+    collectionNamePlaceholder: t('wbZoteroCollectionNamePlaceholder'),
+    createCollection: t('wbZoteroCreateCollection'),
+    assignCollections: t('wbZoteroAssignCollections'),
+    saveCollections: t('wbZoteroSaveCollections'),
   }
 }
 
@@ -1132,6 +1174,7 @@ interface WorkbenchSlots {
 export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace): void {
   const controller = new WorkbenchController()
   const zoteroControllers = new Map<string, ZoteroLibraryController>()
+  const researchSetControllers = new Map<string, ResearchSetController>()
   const zoteroControllerFor = (sessionId: string): ZoteroLibraryController => {
     let library = zoteroControllers.get(sessionId)
     if (!library) {
@@ -1140,10 +1183,19 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
     }
     return library
   }
+  const researchSetControllerFor = (sessionId: string): ResearchSetController => {
+    let research = researchSetControllers.get(sessionId)
+    if (!research) {
+      research = new ResearchSetController(sessionId)
+      researchSetControllers.set(sessionId, research)
+    }
+    return research
+  }
   ctx.effect(() => () => controller.dispose(), 'ai4scholar: workbench state')
   ctx.effect(() => () => {
     for (const library of zoteroControllers.values()) library.dispose()
     zoteroControllers.clear()
+    researchSetControllers.clear()
   }, 'ai4scholar: Zotero workbench state')
   ctx.effect(() => installWorkbenchStyles(), 'ai4scholar: workbench styles')
   const face: WorkbenchFace = {
@@ -1219,7 +1271,12 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
     assistantSlots.inject('sidebar.right.pane.tab', () => assistantSlots.register({ name: 'sidebar.right.pane.tab', key: ASSISTANT_TAB_ID }, Body))
     const ZoteroBody = ({ sessionId }: { sessionId: string }) => {
       const t = ctx.locale.bind(NS) as unknown as Translate
-      return <div className="ai4s-wb ai4s-wb-zotero-host"><ZoteroLibraryDock copy={zoteroCopy(t)} controller={zoteroControllerFor(sessionId)} /></div>
+      return <div className="ai4s-wb ai4s-wb-zotero-host"><ZoteroLibraryDock
+        copy={zoteroCopy(t)}
+        controller={zoteroControllerFor(sessionId)}
+        researchSets={researchSetControllerFor(sessionId)}
+        onSendToAssistant={(text) => promptConversation(ctx, sessionId, text)}
+      /></div>
     }
     assistantSlots.inject('sidebar.right.pane.tab', () => assistantSlots.register({ name: 'sidebar.right.pane.tab', key: ZOTERO_TAB_ID }, ZoteroBody))
 
