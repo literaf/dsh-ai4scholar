@@ -266,6 +266,20 @@ describe('ApiKeyCardController', () => {
 })
 
 describe('ApiKeyCardController.testKey', () => {
+  it('discards an in-flight balance response when the signed-in account changes', async () => {
+    const fake = fakeApi()
+    let release!: () => void
+    const controller = new ApiKeyCardController(fake.port, 'AI4SCHOLAR_API_KEY', async () => {
+      await new Promise<void>(resolve => { release = resolve })
+      return { ok: true, totalAvailable: 125, permanent: 125, memberMonthlyRemaining: 0 }
+    })
+    controller.setAccount({ busy: false, view: { available: true, status: 'signed_in', account: { id: 'first', email: 'first@test.invalid' } } })
+    const checking = controller.testKey()
+    controller.setAccount({ busy: false, view: { available: true, status: 'signed_in', account: { id: 'second', email: 'second@test.invalid' } } })
+    release()
+    await checking
+    expect(controller.store.getSnapshot().check).toBeUndefined()
+  })
   it('reports a working key with the balance, auto-tests after save, and clears on remove', async () => {
     const fake = fakeApi()
     let answer: Record<string, unknown> = { ok: true, totalAvailable: 89419, permanent: 89419, memberMonthlyRemaining: 0, keyCreditsUsed: 7472 }

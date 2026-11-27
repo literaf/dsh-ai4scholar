@@ -4,7 +4,29 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+- Share the Ai4Scholar website login across Ai4Scholar, PlotFig and Fulltext. Each plugin can sign in independently; account switching, renewal and sign-out propagate across the suite. API Keys remain available in advanced settings.
+
+### Changed
+- Replace the green Discover default with a neutral palette and add a compact Reading Theme picker: Neutral, Warm Paper, Mist Blue and Dusk Violet. Remember the choice locally across the workbench, library, research sets and assistant; each palette follows the host's light/dark mode.
+- Refine Discover with a single search heading, separately calibrated light/dark surfaces, compact document rows, folder-shaped research-set cards and shorter empty states. Keep recent activity tied to real papers, searches and saved evidence. Start the research assistant collapsed and remember the user's choice locally.
+- Default the library to collections and papers, opening details only after an explicit selection. Widen and align the collection tree, add independent expand/collapse controls, constrain detail width, and use a detail overlay when three columns no longer fit. Closing details restores row focus and cancels pending detail responses.
+- Simplify workspace copy in Chinese and English: remove repeated introductions and example labels, shorten empty states and assistant actions, and show context only when material is available. Label the assistant action as adding to a draft, with the detailed handoff hint on hover.
+- Animate research-assistant opening and closing with a 450ms eased slide and a short fade, letting the main workspace resize alongside it. Preserve drafts, remove collapsed controls from keyboard/accessibility navigation, and respect reduced-motion preferences.
+- Align the workbench with the supplied Media Desk references: top-aligned segmented navigation, a full-height assistant column with a bottom composer, and library/research-set work areas directly below the toolbar. Respect the host's horizontal window-control clearance without adding redundant top padding.
+- Use a consistent 13–14px reading scale, 12px supporting text, compact library rows, subtle card borders, and theme-aware neutral surfaces. Preserve keyboard focus when closing the assistant and avoid shortcut submission during IME composition.
+- Reorganize the workbench around Discover, My Library and Research Sets, with an inline reader and a collapsible contextual assistant. Keep search state and assistant drafts when switching tabs or collapsing the assistant.
+- Consolidate source selection, search and examples in one card; show recent searches, explicitly opened library items (this session), and saved evidence sets in an overview backed by real activity. Move update checking into Settings.
+
+### Fixed
+- Register account login under the host's authenticated `/api/` channel so the desktop host accepts the route and sign-in can start.
+- Open the conversation before revealing Literature or Assistant from the global workbench, and show a hint when no conversation is available.
+- Keep literature details and note/tag controls accessible in narrow sidebars.
+- Preserve Zotero's top-level pagination and counts by avoiding a redundant negative item-type filter that re-includes child attachments and notes in the local API.
+- Read Zotero's local `file:` PDF redirects for stored and linked attachments, validating attachment metadata and PDF bytes. Missing files and PDFs larger than 100 MB return a readable error.
+- Consume single-use write grants after one request, refresh authorization after writes and conflicts, and reject HTTP 200 batch responses that report a failed creation.
+
 ### Added
+- Add browser-based Ai4Scholar account login, host-owned grant storage, serialized token refresh, account/credit display, sign-out and website device revocation. Keep manual API keys under advanced settings. Requires the companion website authorization migration and feature flag; not yet released.
 - Add a right-side research assistant with contextual prompts, quick suggestions, native conversation draft handoff and visible DSH default-model status. Suggestions never submit automatically.
 - Add a standalone Literature workspace in the workbench and conversation header. It connects directly to Zotero's loopback Local API, keeps the library panel session-scoped, and leaves the conversation literature trail as the provenance surface.
 - Extend the Literature workspace with an embedded reader, per-PDF annotations and extracted text, session-scoped research sets, and direct evidence handoff to the native assistant draft.

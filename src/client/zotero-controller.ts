@@ -21,6 +21,7 @@ export interface ZoteroLibraryState {
   limit: number
   selectedKey: string
   detail: ZoteroItemDetail | undefined
+  recentItems: ZoteroItemSummary[]
   collectionsLoading: boolean
   itemsLoading: boolean
   detailLoading: boolean
@@ -76,6 +77,7 @@ const initialState: ZoteroLibraryState = {
   limit: 40,
   selectedKey: '',
   detail: undefined,
+  recentItems: [],
   collectionsLoading: false,
   itemsLoading: false,
   detailLoading: false,
@@ -139,38 +141,48 @@ export class ZoteroLibraryController {
   }
 
   async selectCollection(collectionKey: string): Promise<void> {
-    this.patch({ collectionKey, offset: 0, selectedKey: '', detail: undefined })
+    this.clearSelection()
+    this.patch({ collectionKey, offset: 0 })
     await this.reloadItems()
   }
 
   async search(query: string): Promise<void> {
-    this.patch({ query, offset: 0, selectedKey: '', detail: undefined })
+    this.clearSelection()
+    this.patch({ query, offset: 0 })
     await this.reloadItems()
   }
 
   async next(): Promise<void> {
     if (this.state.offset + this.state.items.length >= this.state.total || this.state.itemsLoading) return
+    this.clearSelection()
     this.patch({ offset: this.state.offset + this.state.limit })
     await this.reloadItems()
   }
 
   async previous(): Promise<void> {
     if (this.state.offset === 0 || this.state.itemsLoading) return
+    this.clearSelection()
     this.patch({ offset: Math.max(0, this.state.offset - this.state.limit) })
     await this.reloadItems()
   }
 
-  async selectItem(key: string): Promise<void> {
+  clearSelection(): void {
+    this.cancelDetail()
+    this.patch({ selectedKey: '', detail: undefined, detailLoading: false })
+  }
+
+  async selectItem(key: string, remember = false): Promise<void> {
     this.detailActive?.abort()
     const controller = new AbortController()
     this.detailActive = controller
     const signal = controller.signal
     const generation = ++this.detailGeneration
-    this.patch({ selectedKey: key, detailLoading: true, error: '' })
+    this.patch({ selectedKey: key, detail: this.state.detail?.key === key ? this.state.detail : undefined, detailLoading: true, error: '' })
     try {
       const detail = await this.fetcher<ZoteroItemDetail>('item', { key }, signal)
       if (signal.aborted || generation !== this.detailGeneration) return
       this.patch({ detail, detailLoading: false })
+      if (remember) this.patch({ recentItems: [detail, ...this.state.recentItems.filter(item => item.key !== key)].slice(0, 6) })
     } catch (error) {
       if (signal.aborted || generation !== this.detailGeneration) return
       this.patch({ detailLoading: false, error: error instanceof Error ? error.message : String(error) })
@@ -195,33 +207,47 @@ export class ZoteroLibraryController {
     return await mutateZoteroRoute('POST', 'authorize', {})
   }
 
+  private async write(method: 'POST' | 'PATCH' | 'DELETE', action: string, body: Record<string, unknown>): Promise<void> {
+    try {
+      await mutateZoteroRoute(method, action, body)
+    } finally {
+      // A one-time grant is consumed on both success and a rejected write.
+      try {
+        const connection = await this.fetcher<ZoteroStatus>('status', {}, new AbortController().signal)
+        this.patch({ connection })
+      } catch {
+        this.patch({ connection: { ...this.state.connection, writeAuthorized: false } })
+      }
+    }
+  }
+
   async createNote(parentItem: string, note: string): Promise<void> {
-    await mutateZoteroRoute('POST', 'create-note', { parentItem, note })
+    await this.write('POST', 'create-note', { parentItem, note })
     await this.selectItem(parentItem)
   }
 
   async createCollection(name: string, parentCollection?: string): Promise<void> {
-    await mutateZoteroRoute('POST', 'create-collection', { name, ...(parentCollection ? { parentCollection } : {}) })
+    await this.write('POST', 'create-collection', { name, ...(parentCollection ? { parentCollection } : {}) })
     await this.refresh()
   }
 
   async updateNote(key: string, version: number, note: string, parentItem: string): Promise<void> {
-    await mutateZoteroRoute('PATCH', 'update-note', { key, version, note })
+    await this.write('PATCH', 'update-note', { key, version, note })
     await this.selectItem(parentItem)
   }
 
   async deleteNote(key: string, version: number, parentItem: string): Promise<void> {
-    await mutateZoteroRoute('DELETE', 'delete-note', { key, version })
+    await this.write('DELETE', 'delete-note', { key, version })
     await this.selectItem(parentItem)
   }
 
   async updateTags(key: string, version: number, tags: string[]): Promise<void> {
-    await mutateZoteroRoute('PATCH', 'update-tags', { key, version, tags })
+    await this.write('PATCH', 'update-tags', { key, version, tags })
     await this.selectItem(key)
   }
 
   async updateCollections(key: string, version: number, collections: string[]): Promise<void> {
-    await mutateZoteroRoute('PATCH', 'update-collections', { key, version, collections })
+    await this.write('PATCH', 'update-collections', { key, version, collections })
     await this.selectItem(key)
   }
 
@@ -253,9 +279,10 @@ export class ZoteroLibraryController {
         limit: this.state.limit,
       }, signal)
       if (signal.aborted || generation !== this.generation) return
-      const selected = result.items.some((item) => item.key === this.state.selectedKey) ? this.state.selectedKey : result.items[0]?.key ?? ''
+      const selected = result.items.some((item) => item.key === this.state.selectedKey) ? this.state.selectedKey : ''
       this.patch({ items: result.items, total: result.total, offset: result.offset, limit: result.limit, selectedKey: selected, itemsLoading: false })
       if (selected) await this.selectItem(selected)
+      else this.clearSelection()
     } catch (error) {
       if (signal.aborted || generation !== this.generation) return
       this.patch({ itemsLoading: false, error: error instanceof Error ? error.message : String(error) })

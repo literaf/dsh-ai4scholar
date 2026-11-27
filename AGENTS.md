@@ -11,3 +11,7 @@
 - Preserve earlier MIT grants, immutable historical releases, third-party copyright notices and per-asset provenance. Do not blanket-relicense third-party files.
 - Keep package license metadata, bilingual README notices, Corresponding Source links and the npm legal-file allowlist consistent. Review dependency notices when runtime or bundled components change.
 - A normal external pull request does not automatically grant commercial relicensing rights. Follow `CONTRIBUTING.md` before merging outside contributions.
+
+## Shared account module
+
+- `src/account/` is self-contained AGPL-3.0-only source shared by the three official plugins. Edit the canonical copy in `dsh-ai4scholar`, then run its `scripts/sync-account-module.mjs` and `--check`; each published package builds independently. Keep credentials in the host grant store, route authorization owner-only, and API origins isolated.

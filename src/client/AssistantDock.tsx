@@ -4,7 +4,6 @@ import type { AssistantOutcome } from './assistant-handoff.js'
 export interface AssistantCopy {
   title: string
   eyebrow: string
-  intro: string
   context: string
   model: string
   modelHint: string
@@ -18,7 +17,7 @@ export interface AssistantCopy {
 }
 export interface AssistantDockProps {
   copy: AssistantCopy
-  contextValue: string
+  contextValue?: string | undefined
   onSend(text: string): Promise<AssistantOutcome>
 }
 
@@ -55,6 +54,8 @@ export function AssistantDock({ copy, contextValue, onSend }: AssistantDockProps
       const outcome = await onSend(text)
       setReceipt(outcomeText(copy, outcome))
       if (outcome === 'filled') setDraft('')
+    } catch {
+      setReceipt(copy.unavailable)
     } finally {
       setBusy(false)
     }
@@ -68,15 +69,16 @@ export function AssistantDock({ copy, contextValue, onSend }: AssistantDockProps
           <h1>{copy.title}</h1>
         </div>
       </div>
-      <span className="ai4s-assistant-model" title={copy.modelHint}>{copy.model}</span>
+      <span className="ai4s-assistant-model">{copy.model}</span>
     </header>
-    <p className="ai4s-assistant-intro">{copy.intro}</p>
-    <div className="ai4s-assistant-context" role="status">
+    <div className="ai4s-assistant-body">
+    {contextValue ? <div className="ai4s-assistant-context" role="status">
       <span>{copy.context}</span>
       <strong title={contextValue}>{contextValue}</strong>
-    </div>
+    </div> : null}
     <div className="ai4s-assistant-suggestions" aria-label={copy.title}>
       {copy.suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => choose(suggestion)}>{suggestion}</button>)}
+    </div>
     </div>
     <form className="ai4s-assistant-compose" onSubmit={(event) => { event.preventDefault(); void submit() }}>
       <textarea
@@ -88,12 +90,11 @@ export function AssistantDock({ copy, contextValue, onSend }: AssistantDockProps
         aria-label={copy.placeholder}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit() }
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit() }
         }}
       />
       <div className="ai4s-assistant-compose-foot">
-        <span>{copy.modelHint}</span>
-        <button type="submit" className="ai4s-wb-button ai4s-wb-primary" disabled={busy || !draft.trim()}>
+        <button type="submit" className="ai4s-wb-button ai4s-wb-primary" aria-keyshortcuts="Control+Enter Meta+Enter" title={`${copy.modelHint} (⌘ / Ctrl + Enter)`} disabled={busy || !draft.trim()}>
           {busy ? <span className="ai4s-wb-spinner" /> : null}
           {copy.send}
         </button>

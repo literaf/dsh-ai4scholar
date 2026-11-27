@@ -4,6 +4,7 @@
  * collapsible key card instead.
  */
 
+import { AccountGroup } from './AccountGroup.js'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
@@ -30,6 +31,10 @@ export interface SearchSettingsActions {
 
 /** The registration-side face this plugin's slot entry injects. */
 export interface Ai4ScholarCardFace extends SearchSettingsActions {
+  switchAccount?(): void
+  loginAccount?(): void
+  cancelLogin?(): void
+  logoutAccount?(): void
   hooks: {
     /** Card snapshot, bound by the renderer as `useCard`. */
     card: CardStore<ApiKeyCardState>
@@ -110,12 +115,13 @@ function KeyStatus({ t, state }: PropsLocale<'ai4scholar'> & { state: ApiKeyCard
   const sourceKey = state.source !== undefined && state.source in SOURCE_KEYS
     ? SOURCE_KEYS[state.source as keyof typeof SOURCE_KEYS]
     : undefined
-  const badge = !state.loaded
+  const signedIn = state.auth?.view?.status === 'signed_in'
+  const badge = signedIn ? t('accountConnected') : !state.loaded
     ? t('checking')
     : state.configured
       ? (sourceKey !== undefined ? t('configuredVia', { source: t(sourceKey) }) : t('configured'))
       : t('notConfigured')
-  const tone = !state.loaded ? '' : state.configured ? ` ${cls.badgeOn}` : ` ${cls.badgeOff}`
+  const tone = signedIn ? ` ${cls.badgeOn}` : !state.loaded ? '' : state.configured ? ` ${cls.badgeOn}` : ` ${cls.badgeOff}`
   return <span className={`${cls.badge}${tone}`}>{badge}</span>
 }
 
@@ -231,7 +237,8 @@ export function Ai4ScholarSettings(props: Ai4ScholarSettingsProps) {
         <h2 className={cls.pageTitle}>{props.t('title')}</h2>
         <p className={cls.pageIntro}>{props.t('description')}</p>
       </header>
-      <KeyGroup {...props} />
+      <AccountGroup {...props} />
+      <details><summary className={cls.hint} style={{ cursor: 'pointer', padding: '12px 0' }}>{props.t('accountAdvanced')}</summary><KeyGroup {...props} /></details>
       <SettingsGroups {...props} />
     </section>
   )
@@ -242,7 +249,8 @@ export function Ai4ScholarPluginConfig(props: Ai4ScholarSettingsProps & PluginCo
   if (props.view === 'summary') return <>{props.t('settingsIntro')}</>
   return (
     <section className={cls.page} aria-label={props.t('settingsTitle')}>
-      <KeyGroup {...props} />
+      <AccountGroup {...props} />
+      <details><summary className={cls.hint} style={{ cursor: 'pointer', padding: '12px 0' }}>{props.t('accountAdvanced')}</summary><KeyGroup {...props} /></details>
       <SettingsGroups {...props} />
     </section>
   )
@@ -314,13 +322,15 @@ function KeyGroup(props: Ai4ScholarSettingsProps) {
   const statusId = useId()
   const errorId = useId()
   useEffect(() => { props.refresh() }, [props.refresh])
+  const accountActive = ['signed_in', 'expired', 'pending'].includes(state.auth?.view?.status ?? '')
   const canSave = state.draft.trim().length > 0 && state.writable && !state.busy
   const canRemove = state.configured && state.writable && !state.busy
 
   return (
     <div className={cls.group}>
       <GroupHead title={t('keyGroupTitle')} status={<KeyAccessLink t={t} />} />
-      <div className={cls.panel}>
+      {accountActive && <p className={cls.hint}>{t('accountUseKey')}</p>}
+      <fieldset className={cls.panel} disabled={accountActive} style={{ padding: 0, margin: 0, minInlineSize: 0 }}>
         <div className={cls.row}>
           {!state.writable ? <p className={cls.readOnly} role="status">{t('readOnly')}</p> : null}
           {/* The group heading names the field; the label stays for screen readers. */}
@@ -354,7 +364,7 @@ function KeyGroup(props: Ai4ScholarSettingsProps) {
             : null}
         </div>
         {state.loaded && state.configured ? <KeyCheckRow {...props} state={state} canRemove={canRemove} /> : null}
-      </div>
+      </fieldset>
     </div>
   )
 }

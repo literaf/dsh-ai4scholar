@@ -18,6 +18,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: the ctx.remote merge and the forwarded-event key face.
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import { ApiKeyCardController } from './controller.js'
+import { AccountController } from './account-controller.js'
 import { resolveCredentialsPort } from './credentials-port.js'
 import { Ai4ScholarCard, Ai4ScholarPluginConfig, Ai4ScholarSettings } from './Card.js'
 import type { Ai4ScholarCardFace } from './Card.js'
@@ -87,6 +88,9 @@ export function apply(ctx: ClientContext): void {
     }),
     API_KEY_REF,
   )
+  const account = new AccountController(state => controller.setAccount(state), undefined, view => { if (view.status === 'signed_in') void controller.testKey() })
+  account.watch()
+  ctx.effect(() => () => account.dispose(), 'ai4scholar: account login polling')
   void controller.refresh()
 
   // A key written on another surface (env, file, another tab) is only visible
@@ -115,11 +119,25 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => () => { search.dispose() }, 'ai4scholar: search settings form')
 
   const actions: Ai4ScholarCardFace = {
+    loginAccount: () => {
+      const popup = window.open('about:blank', '_blank')
+      if (popup) popup.opener = null
+      void account.start(url => {
+        if (!url) { popup?.close(); return }
+        if (popup && !popup.closed) popup.location.href = url
+        // Desktop shells can open externally without returning a Window handle.
+        // The settings panel also keeps the link visible if popups are blocked.
+        else window.open(url, '_blank', 'noopener,noreferrer')
+      })
+    },
+    switchAccount: () => account.login(true),
+    cancelLogin: () => { void account.cancel() },
+    logoutAccount: () => { void account.logout() },
     hooks: { card: controller.store, search: search.store },
     edit: (text) => { controller.edit(text) },
     save: () => { void controller.save() },
     remove: () => { void controller.remove() },
-    refresh: () => { void controller.refresh() },
+    refresh: () => { void controller.refresh(); void account.refresh() },
     testKey: () => { void controller.testKey() },
     attachSearch: () => { search.attach() },
     toggleSource: (source) => { search.toggleSource(source) },

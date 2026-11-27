@@ -7,12 +7,14 @@
  * @module dsh-ai4scholar/client/controller
  */
 
+import type { AccountUI } from './account-controller.js'
 import { BALANCE_ROUTE } from '../shared/balance-route.js'
 import type { BalanceRouteResponse } from '../shared/balance-route.js'
 import type { CredentialsPortSource, CredentialView } from './credentials-port.js'
 
 /** What the card renders. */
 export interface ApiKeyCardState {
+  auth?: AccountUI
   /** Credential reference the card edits (`AI4SCHOLAR_API_KEY`). */
   ref: string
   /** Whether the Host currently resolves a value for the reference. */
@@ -127,6 +129,13 @@ export class ApiKeyCardController {
       else next[key] = value
     }
     this.store.set(next as unknown as ApiKeyCardState)
+  }
+
+  setAccount(auth: AccountUI): void {
+    const previous = this.state.auth?.view
+    const changed = previous?.status !== auth.view?.status || previous?.account?.id !== auth.view?.account?.id
+    if (changed) ++this.checkGeneration
+    this.patch({ auth, ...(changed ? { check: undefined } : {}) })
   }
 
   /**

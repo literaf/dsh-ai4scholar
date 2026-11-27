@@ -102,7 +102,7 @@ export function Ai4ScholarCommandTail(props: Props) {
 }
 function CommandTail({ turn, useChat, useSearch, useCard, attachSearch, fillDraft, t }: Props & { useChat: NonNullable<Props['useChat']> }) {
   const settings = useSearch(value => value)
-  const configured = useCard(value => value.loaded ? value.configured : undefined)
+  const configured = useCard(value => value.loaded ? value.configured || value.auth?.view?.status === 'signed_in' : undefined)
   const latest = useChat(chat => isLatestReply(turn, chat))
   const charged = useChat(chat => turnCredits(turn.turn, chat).charged)
   const remaining = useChat(chat => turnCredits(turn.turn, chat).remaining)

@@ -69,6 +69,8 @@ Open the URL printed in your terminal and configure the plugin as above. For com
 
 ## Settings
 
+**Unreleased account login:** local builds now offer browser authorization, persistent host credentials, and device revocation. The official website endpoints are live; the plugin is not yet published. Manual keys remain under **Advanced · API key**. See [login integration](docs/website-login.md).
+
 ![Current plugin settings: API key, default sources, result counts, and result options](https://raw.githubusercontent.com/literaf/dsh-ai4scholar/main/docs/settings-card-en.png)
 
 *Captured from the current settings page with no real API key configured.*

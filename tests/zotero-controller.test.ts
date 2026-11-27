@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ZoteroLibraryController } from '../src/client/zotero-controller.js'
 import type { ZoteroItemDetail, ZoteroItemSummary, ZoteroItemsResult } from '../src/shared/zotero.js'
 type Fetcher = ConstructorParameters<typeof ZoteroLibraryController>[0]
+afterEach(() => vi.unstubAllGlobals())
 
 const detail: ZoteroItemDetail = {
   key: 'ITEM0001',
@@ -21,7 +22,27 @@ const detail: ZoteroItemDetail = {
 }
 
 describe('Zotero library controller', () => {
-  it('loads the library, selects the first paper and fetches its detail', async () => {
+  it.each([true, false])('refreshes write authorization after a mutation (success=%s)', async (success) => {
+    let consumed = false
+    const fetcher: Fetcher = async <T>(action: string): Promise<T> => {
+      if (action === 'status') return { connected: true, writeAuthorized: !consumed } as T
+      if (action === 'collections') return [] as T
+      if (action === 'items') return { items: [detail], total: 1, offset: 0, limit: 40 } as T
+      return detail as T
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      consumed = true
+      return Response.json(success ? { ok: true, value: { committed: true } } : { ok: false, error: 'Refresh before retrying' })
+    }))
+    const controller = new ZoteroLibraryController(fetcher)
+    await controller.attach()
+    expect(controller.store.getSnapshot().connection.writeAuthorized).toBe(true)
+    const write = controller.updateTags(detail.key, 1, [])
+    if (success) await write
+    else await expect(write).rejects.toThrow('Refresh before retrying')
+    expect(controller.store.getSnapshot().connection.writeAuthorized).toBe(false)
+  })
+  it('loads without opening details and refreshes only an explicitly selected paper', async () => {
     const calls: string[] = []
     const fetcher: Fetcher = async <T>(action: string): Promise<T> => {
       calls.push(action)
@@ -34,8 +55,35 @@ describe('Zotero library controller', () => {
 
     await controller.attach()
 
-    expect(controller.store.getSnapshot()).toMatchObject({ status: 'ready', connection: { connected: true }, collections: [{ key: 'ROOT0001' }], selectedKey: 'ITEM0001', detail: { title: 'A local paper' } })
+    expect(controller.store.getSnapshot()).toMatchObject({ status: 'ready', connection: { connected: true }, collections: [{ key: 'ROOT0001' }], selectedKey: '', detail: undefined })
+    expect(calls).toEqual(['status', 'collections', 'items'])
+    await controller.selectItem(detail.key, true)
+    expect(controller.store.getSnapshot()).toMatchObject({ selectedKey: detail.key, detail, recentItems: [detail] })
     expect(calls).toEqual(['status', 'collections', 'items', 'item'])
+    await controller.refresh()
+    expect(controller.store.getSnapshot().selectedKey).toBe(detail.key)
+    controller.clearSelection()
+    calls.length = 0
+    await controller.refresh()
+    expect(calls).toEqual(['status', 'collections', 'items'])
+    expect(controller.store.getSnapshot()).toMatchObject({ selectedKey: '', detail: undefined, detailLoading: false })
+  })
+
+  it('does not reopen details when a closed request finishes late', async () => {
+    let resolveDetail!: (value: ZoteroItemDetail) => void
+    let signal: AbortSignal | undefined
+    const pending = new Promise<ZoteroItemDetail>(resolve => { resolveDetail = resolve })
+    const controller = new ZoteroLibraryController(async <T>(_action: string, _query: unknown, requestSignal: AbortSignal): Promise<T> => {
+      signal = requestSignal
+      return await pending as T
+    })
+    const selection = controller.selectItem(detail.key, true)
+    expect(controller.store.getSnapshot().detailLoading).toBe(true)
+    controller.clearSelection()
+    expect(signal?.aborted).toBe(true)
+    resolveDetail(detail)
+    await selection
+    expect(controller.store.getSnapshot()).toMatchObject({ selectedKey: '', detail: undefined, detailLoading: false, recentItems: [] })
   })
 
   it('refreshes the list when a collection or search changes', async () => {
@@ -73,6 +121,7 @@ describe('Zotero library controller', () => {
     }
     const controller = new ZoteroLibraryController(fetcher)
     await controller.attach()
+    await controller.selectItem(detail.key)
     await controller.loadFulltext('PDF00002')
     expect(controller.store.getSnapshot().detail?.fulltext).toEqual({ attachmentKey: 'PDF00002', content: 'Text for PDF00002' })
   })

@@ -1,3 +1,4 @@
+import { WORKSPACE_CSS } from './workspace-styles.js'
 /** SearchWorkspace/SearchRowShell proportions, expressed through Harness theme tokens. */
 export const WORKBENCH_CSS = `
 .ai4s-wb {
@@ -171,12 +172,12 @@ export const WORKBENCH_CSS = `
 .ai4s-wb-assistant-host{padding:0;overflow:auto;background:var(--wb-bg)}
 .ai4s-assistant{display:flex;flex-direction:column;gap:16px;min-height:100%;padding:20px 16px 18px;color:var(--wb-text);background:linear-gradient(180deg,color-mix(in srgb,var(--wb-text) 2%,var(--wb-bg)),var(--wb-bg) 42%)}
 .ai4s-assistant-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ai4s-assistant-body{display:flex;flex-direction:column;gap:16px}
 .ai4s-assistant-title{display:flex;align-items:center;gap:10px;min-width:0}
 .ai4s-assistant-icon{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:11px;background:color-mix(in srgb,#4b7cf5 12%,var(--wb-bg));color:#4b7cf5;box-shadow:0 5px 15px #4b7cf51c}
 .ai4s-assistant-title small{display:block;color:var(--wb-muted);font-size:11px;line-height:1.4}
 .ai4s-assistant-title h1{font-size:17px;font-weight:600;line-height:1.35;letter-spacing:-.15px}
 .ai4s-assistant-model{display:inline-flex;align-items:center;min-height:26px;max-width:145px;padding:4px 8px;border:1px solid var(--wb-border);border-radius:999px;color:var(--wb-muted);font-size:10px;line-height:1.3;text-align:right}
-.ai4s-assistant-intro{color:var(--wb-muted);font-size:12px;line-height:1.7}
 .ai4s-assistant-context{display:flex;align-items:center;gap:8px;min-width:0;padding:9px 10px;border:1px solid var(--wb-border);border-radius:10px;background:color-mix(in srgb,var(--wb-text) 2%,transparent);font-size:11px;color:var(--wb-muted)}
 .ai4s-assistant-context strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--wb-text);font-weight:500}
 .ai4s-assistant-suggestions{display:flex;flex-direction:column;gap:7px}
@@ -185,8 +186,7 @@ export const WORKBENCH_CSS = `
 .ai4s-assistant-compose{display:flex;flex-direction:column;gap:8px;margin-top:auto;padding:10px;border:1px solid var(--wb-border);border-radius:14px;background:var(--wb-bg);box-shadow:0 8px 22px #1018280b}
 .ai4s-assistant-compose textarea{width:100%;min-height:104px;resize:vertical;padding:8px 9px;border:0;outline:none;background:transparent;color:var(--wb-text);font-size:12px;line-height:1.7}
 .ai4s-assistant-compose textarea::placeholder{color:var(--wb-muted)}
-.ai4s-assistant-compose-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;border-top:1px solid var(--wb-rule);color:var(--wb-muted);font-size:10px;line-height:1.4}
-.ai4s-assistant-compose-foot>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai4s-assistant-compose-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:7px;border-top:1px solid var(--wb-rule);color:var(--wb-muted);font-size:10px;line-height:1.4}
 .ai4s-assistant-compose-foot .ai4s-wb-button{min-height:30px;padding:4px 9px;font-size:11px}
 .ai4s-assistant-receipt{min-height:17px;margin:0;color:var(--wb-muted);font-size:11px;line-height:1.5;opacity:0;transform:translateY(3px);transition:opacity .18s,transform .18s}
 .ai4s-assistant-receipt[data-visible=true]{opacity:1;transform:none}
@@ -209,7 +209,6 @@ export const WORKBENCH_CSS = `
 .ai4s-zotero-set-actions{display:flex;align-items:center;gap:8px}
 .ai4s-zotero-detail-actions{flex-wrap:wrap}
 .ai4s-zotero-evidence-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-@container ai4s-workbench (max-width:760px){.ai4s-zotero-workspace{grid-template-columns:145px minmax(190px,1fr)}.ai4s-zotero-detail{display:none}}
 @container ai4s-workbench (max-width:880px){
   .ai4s-wb-source,.ai4s-wb-preprints{font-size:12px;padding:6px 9px;min-height:34px}
   .ai4s-wb-source svg{width:15px;height:15px}
@@ -253,6 +252,7 @@ export const WORKBENCH_CSS = `
   .ai4s-wb-examples{gap:8px;margin-top:6px}
   .ai4s-wb-examples button{font-size:11px;padding:8px 12px;min-height:34px}
 }
+${WORKSPACE_CSS}
 @media(prefers-reduced-motion:reduce){.ai4s-wb *{animation:none!important;transition:none!important}}
 `
 export function installWorkbenchStyles(): () => void {

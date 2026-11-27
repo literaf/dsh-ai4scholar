@@ -16,6 +16,7 @@ import type {} from '@deepseek-ai/dsh-credentials'
 import { Ai4ScholarClient } from './api-client.js'
 import { buildGuidance } from './prompt.js'
 import { CreditLedger, makeCreditsFolder, makeCredentialResolvers } from './runtime.js'
+import { AccountAuth, installAccount } from './account-auth.js'
 import { applyKeyRevealRoute } from './key-reveal.js'
 import { applyWorkbenchRoute } from './workbench.js'
 import { applyZoteroRoute } from './zotero-route.js'
@@ -271,6 +272,10 @@ export function apply(ctx: Context, config: Config): void {
   })
   const ledger = new CreditLedger()
   const enabledTools = new Set<string>()
+  let account: AccountAuth | undefined
+  try { account = installAccount(ctx, baseUrl) } catch { /* Custom non-HTTPS API deployments keep manual-key support. */ }
+  const legacyCredentials = makeCredentialResolvers(ctx, resolved.apiKeyEnv)
+  const accessToken = async (): Promise<string | undefined> => await account?.accessToken() ?? await legacyCredentials.apiKey()
   const runtime: Runtime = {
     enabledTools,
     client,
@@ -287,7 +292,12 @@ export function apply(ctx: Context, config: Config): void {
     timeouts: { tool: resolved.toolTimeoutMs, pdf: resolved.pdfTimeoutMs, generation: resolved.generationTimeoutMs },
     showCredits: resolved.showCredits,
     ledger,
-    ...makeCredentialResolvers(ctx, resolved.apiKeyEnv),
+    apiKey: accessToken,
+    requireApiKey: async () => {
+      const token = await accessToken()
+      if (!token) throw new Error(`请在 Ai4Scholar 设置中登录账号，或配置 ${resolved.apiKeyEnv} API Key。`)
+      return token
+    },
     creditsOf: makeCreditsFolder(ledger, resolved.showCredits),
   }
 

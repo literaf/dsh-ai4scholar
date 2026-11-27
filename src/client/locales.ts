@@ -7,6 +7,27 @@ export const NS = 'ai4scholar'
 /** Copy keys of the card. */
 export type Ai4ScholarLocaleKey =
   | keyof typeof workbenchEn
+  | 'accountConnected'
+  | 'accountSignedOut'
+  | 'accountUseKey'
+  | 'accountTitle'
+  | 'accountSignIn'
+  | 'accountSignOut'
+  | 'accountSwitch'
+  | 'accountCancel'
+  | 'accountOpening'
+  | 'accountWaiting'
+  | 'accountExpired'
+  | 'accountCredits'
+  | 'accountMatchCode'
+  | 'accountOpenBrowser'
+  | 'accountUnsupported'
+  | 'accountLogoutFailed'
+  | 'accountDenied'
+  | 'accountUnavailable'
+  | 'accountManage'
+  | 'accountRefreshCredits'
+  | 'accountAdvanced'
   | 'resultRemaining'
   | 'actionCompare'
   | 'actionDetails'
@@ -152,6 +173,28 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 }
 
 export const en: Record<Ai4ScholarLocaleKey, string> = {
+  accountConnected: 'Signed in',
+  accountSignedOut: 'Signed out',
+  accountUseKey: 'Sign out or cancel the pending login before using an API key.',
+  accountTitle: "Ai4Scholar account",
+  accountSignIn: "Sign in to Ai4Scholar",
+  accountSignOut: "Sign out of all plugins",
+  accountSwitch: "Switch account",
+  accountCancel: "Cancel",
+  accountOpening: "Opening…",
+  accountWaiting: "Waiting for authorization",
+  accountExpired: "Your login expired. Sign in again.",
+  accountCredits: "{credits} credits available",
+  accountMatchCode: "Match this code on the website and authorize",
+  accountOpenBrowser: "Open authorization page",
+  accountUnsupported: "This DSH version cannot store login sessions. Use an API key below.",
+  accountLogoutFailed: "Sign-out failed. Retry or revoke access on the website.",
+  accountDenied: "Authorization was declined",
+  accountUnavailable: "Sign-in is unavailable. Retry or use an API key.",
+  accountManage: "Manage authorized devices",
+  accountRefreshCredits: "Refresh credits",
+  accountAdvanced: "Advanced · API key",
+
   ...workbenchEn,
   actionCompare: 'Compare these authors',
   resultRemaining: '{count} remaining',
@@ -291,6 +334,28 @@ export const en: Record<Ai4ScholarLocaleKey, string> = {
   sizeHint: 'Higher resolutions take longer.',
 }
 export const zh: Record<Ai4ScholarLocaleKey, string> = {
+  accountConnected: '已登录',
+  accountSignedOut: '未登录',
+  accountUseKey: '使用 API Key 前，请先退出账号登录或取消待完成的授权。',
+  accountTitle: "Ai4Scholar 账号",
+  accountSignIn: "登录 Ai4Scholar",
+  accountSignOut: "退出所有插件",
+  accountSwitch: "切换账号",
+  accountCancel: "取消",
+  accountOpening: "正在打开…",
+  accountWaiting: "等待网页授权",
+  accountExpired: "登录已过期，请重新登录",
+  accountCredits: "可用积分 {credits}",
+  accountMatchCode: "在网页中核对验证码并确认授权",
+  accountOpenBrowser: "打开授权网页",
+  accountUnsupported: "当前 DSH 不支持保存登录态，可使用下方 API Key。",
+  accountLogoutFailed: "退出未完成，请检查网络后重试，或在网站撤销授权。",
+  accountDenied: "已取消网页授权",
+  accountUnavailable: "登录暂不可用，请重试或使用 API Key。",
+  accountManage: "管理已授权设备",
+  accountRefreshCredits: "刷新积分",
+  accountAdvanced: "高级设置 · API Key",
+
   ...workbenchZh,
   actionCompare: '比较这些作者',
   resultRemaining: '剩余 {count}',

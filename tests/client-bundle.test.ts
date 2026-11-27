@@ -322,8 +322,8 @@ describe.skipIf(!existsSync(BUNDLE))('built client bundle in a module-host emula
     ['plugins.bundle.config', 'dsh-ai4scholar'],
     ['plugins.row.config', 'dsh-ai4scholar#ai4scholar'],
     ['settings.section', 'ai4scholar'],
-  ])('exposes an editable key immediately in %s on a host without the legacy slot', async (slot, key) => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, totalAvailable: 125, permanent: 125, memberMonthlyRemaining: 0 }))))
+  ])('keeps the manual key under advanced settings in %s on a host without the legacy slot', async (slot, key) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => new Response(JSON.stringify(input === '/ai4scholar/account' ? { ok: true, value: { available: true, status: 'signed_out' } } : { ok: true, totalAvailable: 125, permanent: 125, memberMonthlyRemaining: 0 }))))
     const fake = fakeClientContext({ host: 'desktop', slots: 'modern' })
     loadBundle().exports.apply(fake.ctx)
     await flush()
@@ -335,6 +335,11 @@ describe.skipIf(!existsSync(BUNDLE))('built client bundle in a module-host emula
     document.body.appendChild(container)
     root = createRoot(container)
     await act(async () => { root!.render(createElement(entry.component as never, { ...propsFor(entry, t), view: 'page' } as never)) })
+    expect(container.textContent).toContain('Sign in to Ai4Scholar')
+    const advanced = container.querySelector('details')!
+    expect(advanced.open).toBe(false)
+    await act(async () => { advanced.querySelector('summary')!.click() })
+    expect(advanced.open).toBe(true)
     const input = container.querySelector('input[type="password"]') as HTMLInputElement
     expect(input).not.toBeNull()
     expect(container.querySelector('button[aria-expanded]')).toBeNull()
@@ -356,7 +361,7 @@ describe.skipIf(!existsSync(BUNDLE))('built client bundle in a module-host emula
     expect(balance()).toBe('125credits available')
     expect(container.textContent).toContain('Credit balance')
     await act(async () => { button('Refresh').click() })
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === '/ai4scholar/balance')).toHaveLength(2)
     await act(async () => { button('Remove').click() })
     await flush()
     expect(fake.api.calls).toContainEqual({ method: 'unset', payload: { ref: 'AI4SCHOLAR_API_KEY' } })
@@ -365,7 +370,7 @@ describe.skipIf(!existsSync(BUNDLE))('built client bundle in a module-host emula
   })
 
   it('reveals a saved key only on click, keeps it local to the row, and clears it on hide, blur and credential changes', async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({ ok: true, key: 'sk-reveal-fixture' })))
+    const fetcher = vi.fn(async (input: string) => new Response(JSON.stringify(input === '/ai4scholar/account' ? { ok: true, value: { available: true, status: 'signed_out' } } : { ok: true, key: 'sk-reveal-fixture' })))
     vi.stubGlobal('fetch', fetcher)
     const fake = fakeClientContext({ host: 'desktop', slots: 'modern', configured: true, source: 'file' })
     loadBundle().exports.apply(fake.ctx)
@@ -382,7 +387,7 @@ describe.skipIf(!existsSync(BUNDLE))('built client bundle in a module-host emula
     const toggle = rows[0]!.querySelector('button')!
     const masked = () => expect(container!.textContent).not.toContain('sk-reveal-fixture')
     masked()
-    expect(fetcher).not.toHaveBeenCalled()
+    expect(fetcher.mock.calls.filter(([url]) => url === '/api/ai4scholar/key/reveal')).toHaveLength(0)
     await act(async () => { toggle.click() })
     expect(rows[0]!.textContent).toContain('sk-reveal-fixture')
     expect(rows[1]!.textContent).not.toContain('sk-reveal-fixture')
@@ -390,7 +395,7 @@ describe.skipIf(!existsSync(BUNDLE))('built client bundle in a module-host emula
     await act(async () => { toggle.click() })
     masked()
     await act(async () => { toggle.click() })
-    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(fetcher.mock.calls.filter(([url]) => url === '/api/ai4scholar/key/reveal')).toHaveLength(2)
     await act(async () => { window.dispatchEvent(new Event('blur')) })
     masked()
     await act(async () => { toggle.click() })
@@ -501,6 +506,7 @@ describe.skipIf(!existsSync(BUNDLE))('built client bundle in a module-host emula
     const balanceCalls: string[] = []
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url === '/api/ai4scholar/account') return Response.json({ ok: true, value: { available: false, status: 'signed_out' } })
       balanceCalls.push(url)
       return new Response(JSON.stringify({ ok: true, totalAvailable: 89419, permanent: 89419, memberMonthlyRemaining: 0, keyCreditsUsed: 7472 }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }) as typeof fetch

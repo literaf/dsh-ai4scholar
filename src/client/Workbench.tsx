@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ComponentType, CSSProperties } from 'react'
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
@@ -6,7 +6,6 @@ import { Ai4ScholarPluginConfig } from './Card.js'
 import type { Ai4ScholarCardFace } from './Card.js'
 import type { CardStore } from './controller.js'
 import type { InjectedFace } from './plugin-config.js'
-import { Ai4ScholarBrand } from './Brand.js'
 import { UpdateCheck } from './UpdateCheck.js'
 import { NS } from './locales.js'
 import type { Ai4ScholarLocaleKey } from './locales.js'
@@ -18,12 +17,16 @@ import { installWorkbenchStyles } from './workbench-styles.js'
 import { AssistantDock } from './AssistantDock.js'
 import { promptConversation } from './assistant-handoff.js'
 import type { AssistantCopy } from './AssistantDock.js'
-import { showZoteroLibrary, type ZoteroSidebar } from './zotero-handoff.js'
+import { SessionPanelNavigation, showZoteroLibrary, workbenchSession, type ZoteroSidebar } from './zotero-handoff.js'
 import { ZoteroLibraryDock } from './ZoteroLibraryDock.js'
 import type { ZoteroLibraryCopy } from './ZoteroLibraryDock.js'
 import { ZoteroLibraryController } from './zotero-controller.js'
 import { ResearchSetController } from './research-sets.js'
 import { ZOTERO_TAB_ID, ZOTERO_TAB_KIND } from '../shared/zotero.js'
+import { ResearchAssistant, ResearchOverview } from './ResearchWorkspace.js'
+import type { ResearchWorkspace, WorkspaceTab } from './ResearchWorkspace.js'
+import type { AssistantOutcome } from './assistant-handoff.js'
+import { ReadingThemePicker, useReadingTheme } from './ReadingThemePicker.js'
 
 export interface WorkbenchFace extends Ai4ScholarCardFace {
   hooks: Ai4ScholarCardFace['hooks'] & { workbench: CardStore<WorkbenchState> }
@@ -38,6 +41,8 @@ export interface WorkbenchFace extends Ai4ScholarCardFace {
   openPluginManager(): boolean
   openAssistant?(): boolean
   openZotero?(): boolean
+  researchWorkspace?(): ResearchWorkspace
+  prepareResearchDraft?(text: string): Promise<AssistantOutcome>
 }
 type Props = PropsLocale<'ai4scholar'> & InjectedFace<WorkbenchFace>
 type Translate = Props['t']
@@ -55,6 +60,7 @@ type IconName =
   | 'panel'
   | 'check'
   | 'next'
+  | 'chevron'
   | 'assistant'
   | 'literature'
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
@@ -70,6 +76,7 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     external: 'M14 3h7v7m0-7L10 14M10 3H3v18h18v-7',
     back: 'M20 12H4m7-7-7 7 7 7',
     next: 'm9 5 7 7-7 7',
+    chevron: 'm6 9 6 6 6-6',
     close: 'm6 6 12 12M6 18 18 6',
     panel: 'M3 3h18v18H3zM14 3v18',
     check: 'm5 12 4 4L19 6',
@@ -168,7 +175,6 @@ function assistantCopy(t: Translate): AssistantCopy {
   return {
     title: t('wbAssistant'),
     eyebrow: t('wbAssistantEyebrow'),
-    intro: t('wbAssistantIntro'),
     context: t('wbAssistantContext'),
     model: t('wbAssistantModel'),
     modelHint: t('wbAssistantModelHint'),
@@ -192,6 +198,10 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     refresh: t('wbZoteroRefresh'),
     search: t('wbZoteroSearch'),
     collections: t('wbZoteroCollections'),
+    expandCollection: t('wbZoteroExpandCollection'),
+    collapseCollection: t('wbZoteroCollapseCollection'),
+    details: t('wbDetails'),
+    closeDetails: t('wbCloseDetails'),
     myLibrary: t('wbZoteroMyLibrary'),
     allItems: t('wbZoteroAllItems'),
     itemCount: t('wbZoteroItemCount'),
@@ -241,6 +251,7 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     setNamePlaceholder: t('wbZoteroSetNamePlaceholder'),
     createSet: t('wbZoteroCreateSet'),
     noSets: t('wbZoteroNoSets'),
+    noEvidence: t('wsSetsEmptyHint'),
     evidence: t('wbZoteroEvidence'),
     removeEvidence: t('wbZoteroRemoveEvidence'),
     deleteSet: t('wbZoteroDeleteSet'),
@@ -554,9 +565,18 @@ function FilterPanel({
 
 export function Ai4ScholarWorkbench(props: Props) {
   const { t } = props
+  const [readingTheme, setReadingTheme] = useReadingTheme()
   const state = props.useWorkbench((s) => s)
   const key = props.useCard((s) => s)
   const [settings, setSettings] = useState(false)
+  const [tab, setTab] = useState<WorkspaceTab>('discover')
+  const [libraryView, setLibraryView] = useState<'library' | 'reader'>('library')
+  const [assistantOpen, setAssistantOpen] = useState(() => {
+    try { return localStorage.getItem('ai4scholar:assistant-open') === 'true' } catch { return false }
+  })
+  const assistantVisible = assistantOpen && !settings
+  const workspace = useMemo(() => props.researchWorkspace?.(), [props.researchWorkspace])
+  const [navigationUnavailable, setNavigationUnavailable] = useState(false)
   const [popover, setPopover] = useState<'filters' | 'history'>()
   const [detailOpen, setDetailOpen] = useState(true)
   const [mobileDetail, setMobileDetail] = useState(false)
@@ -564,19 +584,17 @@ export function Ai4ScholarWorkbench(props: Props) {
   const input = useRef<HTMLInputElement>(null)
   const filterButton = useRef<HTMLButtonElement>(null)
   const historyButton = useRef<HTMLButtonElement>(null)
+  const assistantButton = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
   const split = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLOListElement>(null)
-  const sources = useRef<HTMLDivElement>(null)
   const resizing = useRef(false)
   const id = useId()
   const page = state.pages[state.pageIndex]
   const result = page?.result
   const catalog = state.catalog
   const entry = catalog?.sources.find((s) => s.id === state.source)
-  const noKey = !!entry?.needsKey && key.loaded && !key.configured
-  const primary = catalog?.sources.filter((s) => !isPreprint(s.id)) ?? []
-  const preprints = catalog?.sources.filter((s) => isPreprint(s.id)) ?? []
+  const noKey = !!entry?.needsKey && key.loaded && !key.configured && key.auth?.view?.status !== 'signed_in'
   const selected = result?.items[state.selected]
   const edit = props.editWorkbench
   const pageNumber = page?.request.page ?? Math.floor((page?.request.offset ?? 0) / (page?.request.limit ?? 10)) + 1
@@ -599,16 +617,11 @@ export function Ai4ScholarWorkbench(props: Props) {
     props.refresh()
   }, [props.attachWorkbench, props.refresh])
   useEffect(() => {
+    try { localStorage.setItem('ai4scholar:assistant-open', String(assistantOpen)) } catch { /* Keep the current choice when storage is unavailable. */ }
+  }, [assistantOpen])
+  useEffect(() => {
     setPopover(undefined)
     setMobileDetail(false)
-    const active = sources.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (active && sources.current) {
-      const left =
-        active.getBoundingClientRect().left - sources.current.getBoundingClientRect().left + sources.current.scrollLeft
-      if (left < sources.current.scrollLeft) sources.current.scrollLeft = left
-      else if (left + active.offsetWidth > sources.current.scrollLeft + sources.current.clientWidth)
-        sources.current.scrollLeft = left + active.offsetWidth - sources.current.clientWidth
-    }
   }, [state.source])
   useEffect(() => {
     if (list.current) list.current.scrollTop = 0
@@ -663,77 +676,63 @@ export function Ai4ScholarWorkbench(props: Props) {
       props.searchWorkbench()
     }
   }
+  const navigate = (next: WorkspaceTab): void => {
+    setSettings(false)
+    setPopover(undefined)
+    setNavigationUnavailable(false)
+    if (next !== 'discover' && !workspace) { setNavigationUnavailable(!props.openZotero?.()); return }
+    setTab(next)
+    if (next === 'library') setLibraryView('library')
+  }
+  const sendEvidence = async (text: string): Promise<void> => {
+    const outcome = await props.prepareResearchDraft?.(text)
+    if (outcome !== 'filled') throw new Error(t(outcome === 'copied' ? 'wbAssistantCopied' : outcome === 'busy' ? 'wbAssistantBusy' : 'wbAssistantUnavailable'))
+  }
   return (
     <main
-      className={`ai4s-wb${result && !settings ? ' ai4s-wb-has-results' : ''}${settings ? ' ai4s-wb-show-settings' : ''}`}
+      data-reading-theme={readingTheme}
+      className={`ai4s-wb ai4s-wb-shell${!settings && tab === 'discover' ? result ? ' ai4s-wb-has-results' : ' ai4s-wb-home' : ''}${settings ? ' ai4s-wb-show-settings' : ''}`}
     >
+      <div className="ai4s-workbench-stage">
       <header className="ai4s-wb-header">
-        <div>
-          <Ai4ScholarBrand />
-          <span className="ai4s-wb-header-divider" />
-          <span className="ai4s-wb-header-title">{t(settings ? 'wbSettings' : 'wbTitle')}</span>
-        </div>
+        <nav className="ai4s-workspace-nav" aria-label={t('wsWorkspaceNav')}>
+          <button type="button" aria-current={!settings && tab === 'discover' ? 'page' : undefined} onClick={() => navigate('discover')}>{t('wsDiscover')}</button>
+          <button type="button" className="ai4s-wb-literature-trigger" aria-current={!settings && tab === 'library' ? 'page' : undefined} onClick={() => navigate('library')}>{t('wsLibrary')}</button>
+          <button type="button" aria-current={!settings && tab === 'sets' ? 'page' : undefined} onClick={() => navigate('sets')}>{t('wbZoteroSetsTab')}</button>
+        </nav>
         <div className="ai4s-wb-header-actions">
-          <button type="button" className="ai4s-wb-button" onClick={() => (settings ? closeSettings() : showSettings())}>
-            <Icon name={settings ? 'back' : 'settings'} size={16} />
-            {t(settings ? 'wbBack' : 'wbSettings')}
+          <ReadingThemePicker t={t} theme={readingTheme} onChange={setReadingTheme} onOpen={() => setPopover(undefined)} />
+          <button type="button" ref={assistantButton} className="ai4s-wb-button ai4s-wb-assistant-trigger" aria-controls={`${id}-assistant`} aria-expanded={!!workspace && assistantVisible} onClick={() => { if (workspace) setAssistantOpen(open => !open); else setNavigationUnavailable(!props.openAssistant?.()) }}>
+            <Icon name="assistant" size={16} />{t('wbAssistant')}
           </button>
-          {props.openZotero ? <button type="button" className="ai4s-wb-button ai4s-wb-literature-trigger" onClick={() => { props.openZotero?.() }}>
-            <Icon name="literature" size={16} />
-            {t('wbLiterature')}
-          </button> : null}
-          {props.openAssistant ? <button type="button" className="ai4s-wb-button ai4s-wb-assistant-trigger" onClick={() => { props.openAssistant?.() }}>
-            <Icon name="assistant" size={16} />
-            {t('wbAssistant')}
-          </button> : null}
-          <UpdateCheck t={t} openPluginManager={props.openPluginManager} />
+          <button type="button" className="ai4s-wb-icon-button" title={t('wbSettings')} aria-label={t(settings ? 'wbBack' : 'wbSettings')} onClick={() => settings ? closeSettings() : showSettings()}><Icon name={settings ? 'back' : 'settings'} size={18} /></button>
         </div>
       </header>
+      {navigationUnavailable ? <p className="ai4s-zotero-write-message" role="status">{t('resultDraftUnavailable')}</p> : null}
+      <div className="ai4s-workbench-body">
+      <div className="ai4s-main-column">
       {settings ? (
         <div className="ai4s-wb-settings">
+          <div className="ai4s-settings-toolbar"><h1>{t('wbSettings')}</h1><UpdateCheck t={t} openPluginManager={props.openPluginManager} /></div>
           <Ai4ScholarPluginConfig {...props} view="page" />
         </div>
+      ) : tab !== 'discover' && workspace ? (
+        <section className="ai4s-workspace-library" aria-label={t(tab === 'sets' ? 'wbZoteroSetsTab' : 'wsLibrary')}>
+          <ZoteroLibraryDock copy={zoteroCopy(t)} controller={workspace.library} researchSets={workspace.researchSets}
+            view={tab === 'sets' ? 'sets' : libraryView} showNavigation={false}
+            onViewChange={view => { if (view === 'sets') setTab('sets'); else { setTab('library'); setLibraryView(view) } }}
+            onSendToAssistant={sendEvidence} />
+        </section>
       ) : (
         <div className={`ai4s-wb-workspace${result ? '' : ' ai4s-wb-start'}`}>
-          {!result ? (
-            <div className="ai4s-wb-hero">
-              <h1>{t('wbHero')}</h1>
-              <p>{t('wbIntro')}</p>
-            </div>
-          ) : null}
           <div className="ai4s-wb-search-box">
             <div className="ai4s-wb-sources-row">
-              <div className="ai4s-wb-sources" role="group" aria-label={t('wbSources')} ref={sources}>
-                {primary.map((s) => (
-                  <button
-                    type="button"
-                    key={s.id}
-                    className={`ai4s-wb-source${s.id === state.source ? ' is-selected' : ''}`}
-                    aria-pressed={s.id === state.source}
-                    onClick={() => props.chooseSource(s.id)}
-                  >
-                    <Icon name={s.id === 'snippets' ? 'search' : 'book'} size={16} />
-                    {label(s.id, t)}
-                  </button>
-                ))}
-              </div>
-              {preprints.length ? (
-                <select
-                  className={`ai4s-wb-preprints${isPreprint(state.source) ? ' is-selected' : ''}`}
-                  aria-label={t('wbPreprints')}
-                  value={isPreprint(state.source) ? state.source : ''}
-                  onChange={(event) => props.chooseSource(event.target.value as WorkbenchSource)}
-                >
-                  <option value="" disabled>
-                    {t('wbPreprints')}
-                  </option>
-                  {preprints.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {label(s.id, t)}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
+              {!result ? <div className="ai4s-search-heading"><span className="ai4s-search-emblem" aria-hidden="true"><Icon name="literature" size={22} /></span><h1>{t('wbTitle')}</h1></div> : null}
+              <label className="ai4s-source-picker">
+                <span className="ai4s-source-select"><select aria-label={t('wbSources')} value={state.source} disabled={!catalog?.sources.length || state.busy} onChange={event => props.chooseSource(event.target.value as WorkbenchSource)}>
+                  {catalog?.sources.map(source => <option key={source.id} value={source.id}>{label(source.id, t)}</option>)}
+                </select><Icon name="chevron" size={12} /></span>
+              </label>
             </div>
             <form
               className="ai4s-wb-query-row"
@@ -815,7 +814,7 @@ export function Ai4ScholarWorkbench(props: Props) {
                     }
                   }}
                 >
-                  {state.busy ? <span className="ai4s-wb-stop" /> : <Icon name="arrow" size={20} />}
+                  {state.busy ? <span className="ai4s-wb-stop" /> : <Icon name="search" size={15} />}<span>{t(state.busy ? 'wbCancel' : 'wbSearch')}</span>
                 </button>
               </div>
             </form>
@@ -890,6 +889,23 @@ export function Ai4ScholarWorkbench(props: Props) {
                 {t(isCategorySource(state.source) ? 'wbCategoryHint' : 'wbSnippetHint')}
               </p>
             ) : null}
+          {!result && !isCategorySource(state.source) && !state.loading ? (
+            <div className="ai4s-wb-examples" role="group" aria-label={t('wbExamples')}>
+              {(['wbExampleOne', 'wbExampleTwo', 'wbExampleThree'] as const).map((k) => (
+                <button
+                  type="button"
+                  key={k}
+                  onClick={() => {
+                    edit({ query: t(k) })
+                    input.current?.focus()
+                  }}
+                >
+                  <Icon name="search" size={14} />
+                  {t(k)}
+                </button>
+              ))}
+            </div>
+          ) : null}
           </div>
           {state.loading && !catalog ? (
             <p className="ai4s-wb-status" role="status">
@@ -924,23 +940,8 @@ export function Ai4ScholarWorkbench(props: Props) {
               {t('wbSearching')}
             </p>
           ) : null}
-          {!result && !isCategorySource(state.source) && !state.loading ? (
-            <div className="ai4s-wb-examples" role="group" aria-label={t('wbExamples')}>
-              {(['wbExampleOne', 'wbExampleTwo', 'wbExampleThree'] as const).map((k) => (
-                <button
-                  type="button"
-                  key={k}
-                  onClick={() => {
-                    edit({ query: t(k) })
-                    input.current?.focus()
-                  }}
-                >
-                  <Icon name="search" size={14} />
-                  {t(k)}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          {!result && workspace ? <ResearchOverview workspace={workspace} history={state.history} t={t} sourceLabel={source => label(source, t)} onNavigate={navigate}
+            onSearch={(source, query) => { props.chooseSource(source); edit({ query }); input.current?.focus() }} /> : null}
           {result ? (
             <>
               <div className="ai4s-wb-result-context" role="status">
@@ -1156,6 +1157,14 @@ export function Ai4ScholarWorkbench(props: Props) {
           ) : null}
         </div>
       )}
+      </div>
+      </div>
+      </div>
+      {workspace ? <aside id={`${id}-assistant`} className="ai4s-inline-assistant" aria-label={t('wbAssistant')}
+        data-open={assistantVisible} aria-hidden={!assistantVisible} {...(assistantVisible ? {} : { inert: '' })}>
+        <button type="button" className="ai4s-wb-icon-button ai4s-assistant-collapse" aria-label={t('wsCloseAssistant')} title={t('wsCloseAssistant')} onClick={() => { setAssistantOpen(false); assistantButton.current?.focus({ preventScroll: true }) }}><Icon name="close" size={16} /></button>
+        <ResearchAssistant workspace={workspace} copy={assistantCopy(t)} tab={tab} paper={selected} query={state.draft.query} t={t} onSend={text => props.prepareResearchDraft?.(text) ?? Promise.resolve('unavailable')} />
+      </aside> : null}
     </main>
   )
 }
@@ -1173,6 +1182,8 @@ interface WorkbenchSlots {
 }
 export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace): void {
   const controller = new WorkbenchController()
+  const navigation = new SessionPanelNavigation(ctx)
+  ctx.effect(() => () => navigation.dispose(), 'ai4scholar: workbench navigation')
   const zoteroControllers = new Map<string, ZoteroLibraryController>()
   const researchSetControllers = new Map<string, ResearchSetController>()
   const zoteroControllerFor = (sessionId: string): ZoteroLibraryController => {
@@ -1221,17 +1232,30 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
       navigation.openBundle('dsh-ai4scholar')
       return true
     },
+    researchWorkspace: () => {
+      const sessionId = workbenchSession(ctx) ?? 'workbench'
+      return { library: zoteroControllerFor(sessionId), researchSets: researchSetControllerFor(sessionId) }
+    },
+    prepareResearchDraft: async (text) => {
+      const sessionId = workbenchSession(ctx)
+      if (!sessionId) return 'unavailable'
+      return await new Promise<AssistantOutcome>(resolve => {
+        const timer = setTimeout(() => resolve('unavailable'), 8000)
+        const opened = navigation.open(sessionId, () => {
+          clearTimeout(timer)
+          void promptConversation(ctx, sessionId, text).then(resolve, () => resolve('unavailable'))
+          return true
+        })
+        if (!opened) { clearTimeout(timer); resolve('unavailable') }
+      })
+    },
     openAssistant: () => {
-      const sessions = ctx.get('sessions') as unknown as { list?: { getSnapshot(): { current?: string } } } | undefined
-      const sessionId = sessions?.list?.getSnapshot().current
-      const right = ctx.get('sidebarRight' as never) as unknown as AssistantSidebar | undefined
-      return !!sessionId && showAssistant(right, sessionId)
+      const sessionId = workbenchSession(ctx)
+      return !!sessionId && navigation.open(sessionId, showAssistant)
     },
     openZotero: () => {
-      const sessions = ctx.get('sessions') as unknown as { list?: { getSnapshot(): { current?: string } } } | undefined
-      const sessionId = sessions?.list?.getSnapshot().current
-      const right = ctx.get('sidebarRight' as never) as unknown as ZoteroSidebar | undefined
-      return !!sessionId && showZoteroLibrary(right, sessionId)
+      const sessionId = workbenchSession(ctx)
+      return !!sessionId && navigation.open(sessionId, showZoteroLibrary)
     },
   }
   const slots = ctx.slots as unknown as WorkbenchSlots

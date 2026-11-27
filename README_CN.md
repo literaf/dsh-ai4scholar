@@ -76,6 +76,8 @@ dsh web
 
 ## 设置
 
+**未发布的账号登录：** 本地构建已加入网页登录、登录态保存和设备撤销，官方网站授权接口已上线，插件尚未发布 npm。手动 Key 保留在 **高级设置 · API Key** 中。详见[登录接入说明](docs/website-login.md)。
+
 ![当前插件设置页：API Key、默认来源、返回条数及结果选项](https://raw.githubusercontent.com/literaf/dsh-ai4scholar/main/docs/settings-card.png)
 
 *实拍当前设置页，未配置任何真实密钥。*
