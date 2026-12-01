@@ -1,11 +1,11 @@
 // Shared Ai4Scholar account module. AGPL-3.0-only.
 // Canonical source: dsh-ai4scholar/src/account; sync with scripts/sync-account-module.mjs.
 import { createHash, randomUUID } from 'node:crypto'
-import { hostname } from 'node:os'
 import { credentialKey } from '@deepseek-ai/dsh-credentials'
 import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import type { Context } from '@deepseek-ai/cordis'
 import { ACCOUNT_AUTH_ROUTE } from './types.js'
+import { accountDeviceName } from './device-name.js'
 import type { AccountAuthView } from './types.js'
 
 const CLIENT = 'dsh-ai4scholar'
@@ -99,16 +99,19 @@ export class AccountAuth {
       manageUrl: `${this.origin}/connect/devices` }
   }
   /** Atomic read/refresh/write is delegated to the host store (including process exclusion). */
-  async accessToken(): Promise<string | undefined> {
+  async accessToken(minValidityMs = 60_000): Promise<string | undefined> {
+    // Large image uploads may be buffered before the gateway checks authorization.
+    // Refresh before sending, not by replaying a potentially billable request.
+    const validity = Number.isFinite(minValidityMs) ? Math.min(720_000, Math.max(60_000, minValidityMs)) : 60_000
     let store: Store
     try { store = this.store() } catch { return undefined }
     const first = grant(await store.readRecord(this.key), this.origin)
     if (!first) return undefined
     if (first.expired) throw new AuthError('LOGIN_EXPIRED')
-    if (first.expiresAt > this.now() + 60_000) return first.accessToken
+    if (first.expiresAt > this.now() + validity) return first.accessToken
     const saved = await store.modifyRecord(this.key, async current => {
       const g = grant(current, this.origin)
-      if (!g || g.expired || g.expiresAt > this.now() + 60_000) return undefined
+      if (!g || g.expired || g.expiresAt > this.now() + validity) return undefined
       try { return record(this.parseTokens(await this.request('token', { client_id: CLIENT, grant_type: 'refresh_token', refresh_token: g.refreshToken }))) }
       catch (error) {
         if (error instanceof AuthError && error.code === 'invalid_grant') return record({ ...g, accessToken: '', refreshToken: '', expired: true })
@@ -148,7 +151,7 @@ export class AccountAuth {
       this.store()
       const existing = await this.view()
       if (existing.status === 'signed_in' || existing.status === 'pending') return existing
-      const data = await this.request('device', { client_id: CLIENT, scope: 'research:api', device_name: `DSH · ${hostname()}`.slice(0, 80) })
+      const data = await this.request('device', { client_id: CLIENT, scope: 'research:api', device_name: accountDeviceName() })
       if (typeof data.device_code !== 'string' || !/^[a-f0-9]{64}$/.test(data.device_code)
         || typeof data.user_code !== 'string' || !/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(data.user_code)
         || typeof data.verification_uri_complete !== 'string' || typeof data.expires_in !== 'number'
@@ -263,9 +266,17 @@ function registry(): WeakMap<object, Map<string, SharedAccount>> {
   const root = globalThis as unknown as Record<symbol, WeakMap<object, Map<string, SharedAccount>>>
   return root[REGISTRY] ??= new WeakMap()
 }
+/** `ctx.root` is experimental and some hosts treat it as an uninjected service.
+ * Follow the public fiber ancestry instead, retaining one registry per host even
+ * when the plugin that first opened a shared login is unloaded. */
+function accountHost(ctx: Context): Context {
+  let host = ctx
+  while ('fiber' in host && host.fiber?.runtime) host = host.fiber.parent
+  return host
+}
 /** Each independently installed plugin owns a route, while the host owns the grant and pending login. */
 export function installAccount(ctx: Context, origin: string, path = ACCOUNT_AUTH_ROUTE): AccountAuth {
-  const host = ctx.root ?? ctx
+  const host = accountHost(ctx)
   const normalized = authorizationOrigin(origin)
   const roots = registry()
   let accounts = roots.get(host)
@@ -282,6 +293,6 @@ export function installAccount(ctx: Context, origin: string, path = ACCOUNT_AUTH
 }
 
 /** An expired shared login must not silently fall back to a different billed account. */
-export async function resolveAccountToken(auth: AccountAuth | undefined, legacy: () => Promise<string | undefined>): Promise<string | undefined> {
-  return await auth?.accessToken() ?? await legacy()
+export async function resolveAccountToken(auth: AccountAuth | undefined, legacy: () => Promise<string | undefined>, minValidityMs?: number): Promise<string | undefined> {
+  return await auth?.accessToken(minValidityMs) ?? await legacy()
 }

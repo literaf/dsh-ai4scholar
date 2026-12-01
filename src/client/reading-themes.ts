@@ -4,7 +4,7 @@ type ReadingPalette = {
   accent: string; soft: string; input: string; folder: string; folderBack: string;
 }
 
-/** Palettes belong to this workbench only; brightness follows the host theme. */
+/** Shared by the workbench and conversation panels; brightness follows the host theme. */
 export const READING_THEMES = [
   {
     id: 'neutral', label: 'wsThemeNeutral',
@@ -76,7 +76,7 @@ export const READING_THEME_CSS = `
 .ai4s-wb-shell{--home-sheen:#ffffff80;--home-shadow:0 2px 3px #00000003,0 12px 30px #00000006}
 body[data-ds-dark-theme] .ai4s-wb-shell{--home-sheen:#ffffff05;--home-shadow:0 2px 4px #00000010,0 12px 30px #00000012}
 ${READING_THEMES.map(theme => {
-  const selectors = [`.ai4s-wb-shell[data-reading-theme="${theme.id}"]`, `.ai4s-wb-shell .ai4s-theme-preview[data-theme="${theme.id}"]`]
+  const selectors = [`.ai4s-wb-shell[data-reading-theme="${theme.id}"]`, `.ai4s-conversation-panel[data-reading-theme="${theme.id}"]`, `.ai4s-wb-shell .ai4s-theme-preview[data-theme="${theme.id}"]`]
   return `${selectors.join(',')}{${paletteVariables(theme.light)}}
 ${selectors.map(selector => `body[data-ds-dark-theme] ${selector}`).join(',')}{${paletteVariables(theme.dark)}}`
 }).join('\n')}

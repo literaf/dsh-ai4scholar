@@ -4,9 +4,12 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+- Include the DSH host's operating system in new device authorizations and omit placeholder hostnames such as `bogon` and `localhost`.
 - Share the Ai4Scholar website login across Ai4Scholar, PlotFig and Fulltext. Each plugin can sign in independently; account switching, renewal and sign-out propagate across the suite. API Keys remain available in advanced settings.
 
 ### Changed
+- Adapt the conversation's Literature and Assistant panels to narrow canvases: remove redundant heading space, open collections and paper details as full-width views, add a reader empty-state return action, and keep the assistant composer at the bottom. Share reading themes across mounted workbench and conversation panels while preserving drafts.
+- Refine Zotero browsing with searchable collections, preserved ancestor context, expand/collapse-all controls, collection breadcrumbs and scoped search clearing. Align paper titles/authors, years, publications and PDF badges in compact rows, adapt to narrow panes, and show the current page's item range.
 - Replace the green Discover default with a neutral palette and add a compact Reading Theme picker: Neutral, Warm Paper, Mist Blue and Dusk Violet. Remember the choice locally across the workbench, library, research sets and assistant; each palette follows the host's light/dark mode.
 - Refine Discover with a single search heading, separately calibrated light/dark surfaces, compact document rows, folder-shaped research-set cards and shorter empty states. Keep recent activity tied to real papers, searches and saved evidence. Start the research assistant collapsed and remember the user's choice locally.
 - Default the library to collections and papers, opening details only after an explicit selection. Widen and align the collection tree, add independent expand/collapse controls, constrain detail width, and use a detail overlay when three columns no longer fit. Closing details restores row focus and cancels pending detail responses.
@@ -18,6 +21,12 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 - Consolidate source selection, search and examples in one card; show recent searches, explicitly opened library items (this session), and saved evidence sets in an overview backed by real activity. Move update checking into Settings.
 
 ### Fixed
+- Require Harness SDK versions that support account grants so a clean npm installation can load the plugin.
+- Move keyboard focus into conversation paper details and restore the original row on Escape; return focus to the collection control after choosing or closing a collection view.
+- Avoid the experimental `ctx.root` property when locating the shared account host, preventing startup failures on Harness builds that guard that property.
+- Keep workbench toolbar and popover layers below the host's window controls so the collapsed left sidebar can be reopened.
+- Preserve rich-note structure, citation payloads and annotation links when editing Zotero notes; escape plain text when creating a note.
+- Use attachment metadata from the Zotero item listing instead of issuing a child request for every row. Continue capped collection listings and report partial detail reads.
 - Register account login under the host's authenticated `/api/` channel so the desktop host accepts the route and sign-in can start.
 - Open the conversation before revealing Literature or Assistant from the global workbench, and show a hint when no conversation is available.
 - Keep literature details and note/tag controls accessible in narrow sidebars.
@@ -26,12 +35,22 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 - Consume single-use write grants after one request, refresh authorization after writes and conflicts, and reject HTTP 200 batch responses that report a failed creation.
 
 ### Added
+- Add four read-only local tools: `ai4s_zotero_browse`, `ai4s_zotero_search`, `ai4s_zotero_get_items` and `ai4s_zotero_read`. Browse collections, search metadata, read batches and retrieve bounded indexed text or lexical evidence without an AI4Scholar account. Keep annotation excerpts separate from user comments and preserve real source keys/page labels.
+- Save paper search results to Zotero or a selected collection, with duplicate checks before authorization and again before a serialized commit. Existing papers open directly; uncertain/failed checks block new writes. Saves currently include metadata and PDF/source links, not downloaded attachments.
+- Add external paper results to the active research set while preserving source identifiers, DOI, URL and available abstract.
 - Add browser-based Ai4Scholar account login, host-owned grant storage, serialized token refresh, account/credit display, sign-out and website device revocation. Keep manual API keys under advanced settings. Requires the companion website authorization migration and feature flag; not yet released.
 - Add a right-side research assistant with contextual prompts, quick suggestions, native conversation draft handoff and visible DSH default-model status. Suggestions never submit automatically.
 - Add a standalone Literature workspace in the workbench and conversation header. It connects directly to Zotero's loopback Local API, keeps the library panel session-scoped, and leaves the conversation literature trail as the provenance surface.
 - Extend the Literature workspace with an embedded reader, per-PDF annotations and extracted text, session-scoped research sets, and direct evidence handoff to the native assistant draft.
 - Add explicit Zotero Local API authorization and version-guarded library writes for notes, tags, collection membership, and collections. Writes remain user-triggered and require confirmation in the panel.
 - Add offline route and research-set tests covering Zotero response normalization, write headers, full-text/annotation loading, and evidence prompt construction. No live Zotero Desktop write was run in CI.
+
+### Validation and limits
+- For the conversation-panel refinement, pass type-checking, the client build and 32 targeted tests. Check 560px light and 320px dark sample panels, then verify collection navigation, detail focus restoration, PDF rendering and assistant layout in the real local DSH conversation. This remains local and unpublished.
+- For the library browsing refinement, pass type-checking, the client build and 21 targeted tests; verify category filtering, scoped search, clearing, pagination and details in the real local DSH library. Check light/dark sample previews and a 420px English layout. Reload the final client locally without publishing or writing to the real library.
+- Build and type-check the local plugin; run 302 passing tests with 8 skipped. Validate import authorization, duplicate handling, failed/uncertain saves and note preservation with mocked APIs, plus the import controls in an isolated light/dark browser preview.
+- Read the real local Zotero library: 238 collections and 2,439 papers; fetch a 40-item page in one listing request and verify batch reads, indexed text, evidence and duplicate recognition. This check performs no library writes.
+- Keep this increment local and unpublished. The desktop installation points to this source directory, but its running host has not been restarted to load the new tools; end-to-end desktop acceptance remains pending.
 
 ## [0.7.1] - 2026-11-24
 

@@ -11,8 +11,8 @@ function invocation(rawInput = '', options: Partial<CommandInvocation> = {}) {
 }
 
 describe('natural-language commands', () => {
-  it('covers every enabled research tool through 21 main commands plus the legacy alias', () => {
-    const fake = mount()
+  it('covers external research tools through 21 main commands plus the legacy alias', () => {
+    const fake = mount({ zoteroTools: false })
     expect(fake.tools.size).toBe(43)
     expect(fake.commands.size).toBe(22)
     expect(RESEARCH_COMMANDS).toHaveLength(20)

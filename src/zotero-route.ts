@@ -1,3 +1,4 @@
+import { findExistingPaper, importPaper, paperItemData } from './zotero-import.js'
 /** Authenticated bridge from the AI4Scholar workbench to Zotero's loopback Local API. */
 import type { Context } from '@deepseek-ai/cordis'
 import { open } from 'node:fs/promises'
@@ -5,17 +6,9 @@ import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { basename } from 'node:path'
 import { ZOTERO_DEFAULT_BASE_URL, ZOTERO_ROUTE } from './shared/zotero.js'
-import type {
-  ZoteroAttachment,
-  ZoteroAnnotation,
-  ZoteroCollection,
-  ZoteroFulltext,
-  ZoteroItemDetail,
-  ZoteroItemSummary,
-  ZoteroItemsResult,
-  ZoteroNote,
-  ZoteroStatus,
-} from './shared/zotero.js'
+import type { ZoteroStatus } from './shared/zotero.js'
+import { InputError, ZoteroRequestError, ITEM_KEY, loopbackBase, apiUrl, requestJson, requestWrite, listCollections, listItems, getItem, getFulltext } from './zotero-library.js'
+import type { RawItem } from './zotero-library.js'
 
 interface Connection {
   fetch?: {
@@ -27,59 +20,6 @@ interface Connection {
     }): () => Promise<void>
   }
 }
-
-interface RawCreator {
-  name?: string
-  firstName?: string
-  lastName?: string
-}
-
-interface RawTag { tag?: string }
-
-interface RawData {
-  itemType?: string
-  name?: string
-  parentCollection?: string | false
-  version?: number
-  title?: string
-  filename?: string
-  path?: string
-  abstractNote?: string
-  date?: string
-  publicationTitle?: string
-  DOI?: string
-  url?: string
-  creators?: RawCreator[]
-  tags?: RawTag[]
-  collections?: string[]
-  contentType?: string
-  parentItem?: string | false
-  note?: string
-  annotationType?: string
-  annotationText?: string
-  annotationComment?: string
-  annotationColor?: string
-  annotationPageLabel?: string
-  annotationSortIndex?: string
-  annotationPosition?: string
-}
-
-interface RawItem {
-  key?: string
-  version?: number
-  meta?: { parsedDate?: string; numChildren?: number; numItems?: number }
-  links?: { enclosure?: { length?: number; href?: string } }
-  data?: RawData
-}
-
-class InputError extends Error {}
-class ZoteroRequestError extends Error {
-  constructor(readonly status: number, message: string, readonly code = 'ZOTERO_UNAVAILABLE') {
-    super(message)
-  }
-}
-
-const ITEM_KEY = /^[A-Za-z0-9]{8}$/u
 
 function answer(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -98,315 +38,6 @@ function ok<T>(value: T): Response {
 
 function fail(code: string, error: string, status = 400): Response {
   return answer({ ok: false, code, error }, status)
-}
-
-function loopbackBase(raw: string): URL {
-  let url: URL
-  try {
-    url = new URL(raw)
-  } catch {
-    throw new Error('Zotero Local API address is invalid')
-  }
-  const host = url.hostname.toLowerCase()
-  if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host))
-    throw new Error('Zotero Local API must use a loopback http address')
-  url.search = ''
-  url.hash = ''
-  return url
-}
-
-function apiUrl(base: URL, path: string, query?: URLSearchParams): string {
-  const root = base.toString().replace(/\/$/u, '')
-  const url = `${root}${path.startsWith('/') ? path : `/${path}`}`
-  return query === undefined || query.size === 0 ? url : `${url}?${query.toString()}`
-}
-
-function versionOf(raw: RawItem): number | undefined {
-  const value = raw.version ?? raw.data?.version
-  return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined
-}
-
-function writeToken(): string {
-  try {
-    return crypto.randomUUID().replaceAll('-', '')
-  } catch {
-    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 18)}`.slice(0, 32)
-  }
-}
-
-async function requestJson<T>(base: URL, path: string, query: URLSearchParams, signal: AbortSignal): Promise<{ body: T; total: number }> {
-  const response = await fetch(apiUrl(base, path, query), {
-    headers: { Accept: 'application/json', 'Zotero-API-Version': '3' },
-    redirect: 'error',
-    cache: 'no-store',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
-  })
-  if (!response.ok) {
-    const detail = (await response.text().catch(() => '')).slice(0, 300)
-    throw new Error(`Zotero Local API returned ${response.status}${detail ? `: ${detail}` : ''}`)
-  }
-  const totalHeader = response.headers.get('total-results')
-  const parsed = totalHeader === null ? undefined : Number.parseInt(totalHeader, 10)
-  return { body: (await response.json()) as T, total: Number.isFinite(parsed) ? parsed! : 0 }
-}
-
-async function requestWrite<T>(
-  base: URL,
-  method: 'POST' | 'PATCH' | 'DELETE',
-  path: string,
-  body: unknown,
-  headers: { serverId: string; apiKey: string; version?: number },
-  signal: AbortSignal,
-): Promise<{ body: T | undefined; libraryVersion?: number }> {
-  const requestHeaders: Record<string, string> = {
-    Accept: 'application/json',
-    'Zotero-API-Version': '3',
-    'Zotero-Server-ID': headers.serverId,
-    'Zotero-API-Key': headers.apiKey,
-  }
-  if (headers.version !== undefined) requestHeaders['If-Unmodified-Since-Version'] = String(headers.version)
-  if (method === 'POST') requestHeaders['Zotero-Write-Token'] = writeToken()
-  if (method !== 'DELETE') requestHeaders['Content-Type'] = 'application/json'
-  const response = await fetch(apiUrl(base, path), {
-    method,
-    headers: requestHeaders,
-    ...(method === 'DELETE' ? {} : { body: JSON.stringify(body) }),
-    redirect: 'error',
-    cache: 'no-store',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
-  })
-  const text = await response.text().catch(() => '')
-  if (!response.ok) {
-    const message = text.slice(0, 300)
-    if (response.status === 401) throw new ZoteroRequestError(401, 'Zotero write authorization expired; authorize again', 'ZOTERO_WRITE_UNAUTHORIZED')
-    if (response.status === 412) throw new ZoteroRequestError(409, 'Zotero changed this item; refresh before writing again', 'ZOTERO_WRITE_CONFLICT')
-    throw new ZoteroRequestError(response.status, `Zotero write returned ${response.status}${message ? `: ${message}` : ''}`, 'ZOTERO_WRITE_FAILED')
-  }
-  const libraryHeader = response.headers.get('last-modified-version')
-  const libraryVersion = libraryHeader === null ? undefined : Number.parseInt(libraryHeader, 10)
-  const modifiedVersion = libraryVersion !== undefined && Number.isFinite(libraryVersion) ? libraryVersion : undefined
-  if (text.trim() === '') return modifiedVersion === undefined ? { body: undefined } : { body: undefined, libraryVersion: modifiedVersion }
-  try {
-    return modifiedVersion === undefined
-      ? { body: JSON.parse(text) as T }
-      : { body: JSON.parse(text) as T, libraryVersion: modifiedVersion }
-  } catch {
-    throw new ZoteroRequestError(502, 'Zotero returned an invalid write response', 'ZOTERO_WRITE_FAILED')
-  }
-}
-
-function creatorName(creator: RawCreator): string {
-  if (creator.name?.trim()) return creator.name.trim()
-  return [creator.lastName, creator.firstName].filter((part): part is string => !!part?.trim()).join(', ')
-}
-
-function yearOf(raw: RawItem): string | undefined {
-  const parsed = raw.meta?.parsedDate
-  if (parsed && /^\d{4}/u.test(parsed)) return parsed.slice(0, 4)
-  const date = raw.data?.date
-  return date && /^\d{4}/u.test(date) ? date.slice(0, 4) : undefined
-}
-
-function titleOf(raw: RawItem): string {
-  const data = raw.data ?? {}
-  return data.title?.trim() || data.filename?.trim() || (data.itemType === 'note' ? 'Untitled note' : 'Untitled item')
-}
-
-function creatorsOf(raw: RawItem): string[] {
-  return (raw.data?.creators ?? []).map(creatorName).filter((name) => name !== '')
-}
-
-function tagsOf(raw: RawItem): string[] {
-  return (raw.data?.tags ?? []).map((tag) => tag.tag?.trim() ?? '').filter((tag) => tag !== '')
-}
-
-function isPdf(raw: RawItem): boolean {
-  const data = raw.data ?? {}
-  return data.contentType === 'application/pdf' || /\.pdf$/iu.test(data.filename ?? '')
-}
-
-function summaryOf(raw: RawItem, children: readonly RawItem[] = []): ZoteroItemSummary {
-  const attachments = children.filter((child) => child.data?.itemType === 'attachment')
-  const year = yearOf(raw)
-  const version = versionOf(raw)
-  return {
-    key: raw.key ?? '',
-    ...(version === undefined ? {} : { version }),
-    title: titleOf(raw),
-    creators: creatorsOf(raw),
-    ...(year === undefined ? {} : { year }),
-    itemType: raw.data?.itemType ?? '',
-    ...(raw.data?.publicationTitle ? { venue: raw.data.publicationTitle } : {}),
-    ...(raw.data?.DOI ? { doi: raw.data.DOI } : {}),
-    ...(raw.data?.abstractNote ? { abstract: raw.data.abstractNote } : {}),
-    tags: tagsOf(raw),
-    childCount: raw.meta?.numChildren ?? children.length,
-    hasPdf: isPdf(raw) || attachments.some(isPdf),
-  }
-}
-
-function attachmentOf(raw: RawItem): ZoteroAttachment {
-  const version = versionOf(raw)
-  return {
-    key: raw.key ?? '',
-    ...(version === undefined ? {} : { version }),
-    title: titleOf(raw),
-    ...(raw.data?.filename ? { filename: raw.data.filename } : {}),
-    ...(raw.data?.contentType ? { contentType: raw.data.contentType } : {}),
-    isPdf: isPdf(raw),
-  }
-}
-
-function noteOf(raw: RawItem): ZoteroNote | undefined {
-  if (raw.key === undefined || raw.data?.itemType !== 'note' || typeof raw.data.note !== 'string') return undefined
-  const version = versionOf(raw)
-  return {
-    key: raw.key,
-    ...(version === undefined ? {} : { version }),
-    title: titleOf(raw),
-    note: raw.data.note,
-    ...(typeof raw.data.parentItem === 'string' ? { parentItem: raw.data.parentItem } : {}),
-    tags: tagsOf(raw),
-  }
-}
-
-function positionOf(raw: RawItem): ZoteroAnnotation['position'] | undefined {
-  const value = raw.data?.annotationPosition
-  if (!value) return undefined
-  try {
-    const parsed = JSON.parse(value) as { pageIndex?: unknown; rects?: unknown }
-    if (!Number.isSafeInteger(parsed.pageIndex) || !Array.isArray(parsed.rects)) return undefined
-    const rects = parsed.rects.flatMap((rect) => Array.isArray(rect) && rect.every((part) => typeof part === 'number' && Number.isFinite(part)) ? [rect as number[]] : [])
-    return { pageIndex: parsed.pageIndex as number, rects }
-  } catch {
-    return undefined
-  }
-}
-
-function annotationOf(raw: RawItem, attachmentKey: string): ZoteroAnnotation | undefined {
-  if (raw.key === undefined || raw.data?.itemType !== 'annotation') return undefined
-  const version = versionOf(raw)
-  const position = positionOf(raw)
-  return {
-    key: raw.key,
-    ...(version === undefined ? {} : { version }),
-    attachmentKey,
-    type: raw.data.annotationType ?? 'unknown',
-    text: raw.data.annotationText ?? '',
-    comment: raw.data.annotationComment ?? '',
-    color: raw.data.annotationColor ?? '',
-    pageLabel: raw.data.annotationPageLabel ?? '',
-    sortIndex: raw.data.annotationSortIndex ?? '',
-    ...(position === undefined ? {} : { position }),
-  }
-}
-
-async function listCollections(base: URL, signal: AbortSignal): Promise<ZoteroCollection[]> {
-  const query = new URLSearchParams({ limit: '1000', sort: 'title', direction: 'asc' })
-  const { body } = await requestJson<RawItem[]>(base, '/users/0/collections', query, signal)
-  if (!Array.isArray(body)) return []
-  return body.flatMap((raw) => {
-    if (!raw.key) return []
-    const data = raw.data ?? {}
-    const parent = data.parentCollection
-    return [{
-      key: raw.key,
-      name: (data as RawData & { name?: string }).name?.trim() || 'Untitled collection',
-      ...(typeof parent === 'string' && parent !== '' ? { parentKey: parent } : {}),
-      itemCount: raw.meta?.numItems ?? raw.meta?.numChildren ?? 0,
-    }]
-  })
-}
-
-async function listItems(base: URL, params: URLSearchParams, signal: AbortSignal): Promise<ZoteroItemsResult> {
-  const collection = params.get('collection')
-  const path = collection
-    ? `/users/0/collections/${encodeURIComponent(collection)}/items/top`
-    : '/users/0/items/top'
-  const query = new URLSearchParams({
-    limit: params.get('limit') ?? '40',
-    start: params.get('offset') ?? '0',
-    sort: 'dateModified',
-    direction: 'desc',
-  })
-  const search = params.get('q')?.trim()
-  if (search) {
-    query.set('q', search)
-    query.set('qmode', 'titleCreatorYear')
-  }
-  const { body, total } = await requestJson<RawItem[]>(base, path, query, signal)
-  const raws = Array.isArray(body) ? body.filter((raw) => raw.data?.itemType !== 'annotation' && raw.key) : []
-  const items: ZoteroItemSummary[] = []
-  for (const raw of raws) {
-    const childrenQuery = new URLSearchParams({ limit: '100', itemType: '-annotation' })
-    let children: RawItem[] = []
-    try {
-      const result = await requestJson<RawItem[]>(base, `/users/0/items/${encodeURIComponent(raw.key!)}/children`, childrenQuery, signal)
-      children = Array.isArray(result.body) ? result.body : []
-    } catch {
-      // The list remains useful when one item cannot expose its children.
-    }
-    items.push(summaryOf(raw, children))
-  }
-  return {
-    items,
-    total: total || items.length,
-    offset: Number.parseInt(params.get('offset') ?? '0', 10),
-    limit: Number.parseInt(params.get('limit') ?? '40', 10),
-  }
-}
-
-async function getItem(base: URL, key: string, signal: AbortSignal): Promise<ZoteroItemDetail> {
-  const query = new URLSearchParams()
-  const { body } = await requestJson<RawItem>(base, `/users/0/items/${encodeURIComponent(key)}`, query, signal)
-  if (!body.key || !body.data) throw new Error('Zotero returned an invalid item')
-  const childResult = await requestJson<RawItem[]>(base, `/users/0/items/${encodeURIComponent(key)}/children`, new URLSearchParams({ limit: '1000', itemType: '-annotation' }), signal).catch(() => ({ body: [] as RawItem[], total: 0 }))
-  const children = Array.isArray(childResult.body) ? childResult.body : []
-  const detail = summaryOf(body, children)
-  const attachments = children.filter((child) => child.data?.itemType === 'attachment')
-  const notes = (body.data.itemType === 'note' ? [body] : children).flatMap((child) => {
-    const note = noteOf(child)
-    return note === undefined ? [] : [note]
-  })
-  const annotationLists = await Promise.all(attachments.map(async (attachment) => {
-    if (!attachment.key) return [] as ZoteroAnnotation[]
-    try {
-      const result = await requestJson<RawItem[]>(base, `/users/0/items/${encodeURIComponent(attachment.key)}/children`, new URLSearchParams({ limit: '1000', itemType: 'annotation' }), signal)
-      return (Array.isArray(result.body) ? result.body : []).flatMap((raw) => {
-        const annotation = annotationOf(raw, attachment.key!)
-        return annotation === undefined ? [] : [annotation]
-      })
-    } catch {
-      return [] as ZoteroAnnotation[]
-    }
-  }))
-  const firstPdf = attachments.find(isPdf)
-  const fulltext = firstPdf?.key === undefined ? undefined : await getFulltext(base, firstPdf.key, signal).catch(() => undefined)
-  return {
-    ...detail,
-    ...(body.data.url ? { url: body.data.url } : {}),
-    collections: body.data.collections ?? [],
-    attachments: attachments.map(attachmentOf),
-    notes,
-    annotations: annotationLists.flat().sort((a, b) => a.sortIndex.localeCompare(b.sortIndex)),
-    ...(fulltext === undefined ? {} : { fulltext }),
-  }
-}
-
-async function getFulltext(base: URL, key: string, signal: AbortSignal): Promise<ZoteroFulltext> {
-  const { body } = await requestJson<{ content?: unknown; indexedPages?: unknown; indexedChars?: unknown }>(
-    base,
-    `/users/0/items/${encodeURIComponent(key)}/fulltext`,
-    new URLSearchParams(),
-    signal,
-  )
-  if (typeof body.content !== 'string') throw new Error('Zotero full-text response has no content')
-  return {
-    attachmentKey: key,
-    content: body.content,
-    ...(typeof body.indexedPages === 'number' ? { indexedPages: body.indexedPages } : {}),
-    ...(typeof body.indexedChars === 'number' ? { indexedChars: body.indexedChars } : {}),
-  }
 }
 
 async function getFile(base: URL, key: string, signal: AbortSignal): Promise<Response> {
@@ -563,6 +194,7 @@ export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL
   let serverId: string | undefined
   let writeKey: string | undefined
   let writeRemember = false
+  let saveQueue: Promise<unknown> = Promise.resolve()
   ctx.inject(['connection'], (child) => {
     const connection = child.get('connection') as Connection | undefined
     if (!connection?.fetch?.register) return
@@ -608,6 +240,11 @@ export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL
             if (!ITEM_KEY.test(key)) throw new InputError('Invalid Zotero attachment key')
             return await getFile(base, key, request.signal)
           }
+          if (request.method === 'POST' && action === 'match-paper') {
+            const body = await bodyOf(request)
+            const matches = await findExistingPaper(base, importPaper(body.paper), request.signal)
+            return ok({ items: matches.map(item => ({ key: item.key!, title: item.data?.title ?? '' })) })
+          }
           if (request.method === 'POST' && action === 'authorize') {
             if (serverId === undefined) {
               const value = await status(base, request.signal)
@@ -646,6 +283,29 @@ export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL
               if (error instanceof ZoteroRequestError && error.status === 401 && writeKey === writeHeaders.apiKey) writeKey = undefined
               throw error
             }
+          }
+          if (request.method === 'POST' && action === 'save-paper') {
+            const paper = importPaper(body.paper)
+            const collection = stringField(body, 'collection', false)
+            if (collection && !ITEM_KEY.test(collection)) throw new InputError('Invalid collection key')
+            const save = async () => {
+              request.signal.throwIfAborted()
+              const existing = await findExistingPaper(base, paper, request.signal)
+              if (existing[0]?.key) return { kind: 'existing', key: existing[0].key }
+              if (collection) {
+                const target = await requestJson<RawItem>(base, `/users/0/collections/${collection}`, new URLSearchParams(), request.signal)
+                if (target.body.key !== collection) throw new InputError('Target collection is unavailable')
+              }
+              const result = await write('POST', '/users/0/items', [paperItemData(paper, collection)])
+              const key = (result.body as { successful?: { '0'?: { key?: string } } })?.successful?.['0']?.key
+              if (!key || !ITEM_KEY.test(key)) throw new ZoteroRequestError(502, 'Zotero accepted the save but returned no item key. Refresh the library before trying again.', 'ZOTERO_WRITE_UNVERIFIED')
+              return { kind: 'created', key }
+            }
+            // Duplicate check + commit are serialized, including requests from
+            // other workbench tabs. Failures do not poison the queue.
+            const pending = saveQueue.then(save, save)
+            saveQueue = pending.catch(() => undefined)
+            return ok(await pending)
           }
           if (request.method === 'POST' && action === 'create-note') {
             const parentItem = stringField(body, 'parentItem')

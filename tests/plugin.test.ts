@@ -26,6 +26,7 @@ function assertOutput(schema: unknown, value: unknown): void {
 
 /** The complete roster with default config (OpenClaw parity: 36 tools + the balance tool). */
 export const ALL_TOOLS = [
+  'ai4s_zotero_browse', 'ai4s_zotero_search', 'ai4s_zotero_get_items', 'ai4s_zotero_read',
   'auto_cite',
   'download_arxiv', 'download_biorxiv', 'download_by_doi', 'download_medrxiv', 'download_semantic',
   'get_ai4scholar_credits', 'get_google_scholar_author', 'get_google_scholar_citation', 'search_google_scholar_profiles', 'search_google_patents',
@@ -40,10 +41,10 @@ export const ALL_TOOLS = [
 ].sort()
 
 describe('plugin mount', () => {
-  it('registers all 43 tools, the /ai4scholar command, and the guidance section with defaults', () => {
+  it('registers all 47 tools, the /ai4scholar command, and the guidance section with defaults', () => {
     const fake = mount()
     expect([...fake.tools.keys()].sort()).toEqual(ALL_TOOLS)
-    expect(ALL_TOOLS).toHaveLength(43)
+    expect(ALL_TOOLS).toHaveLength(47)
     expect(fake.commands.size).toBe(22)
     expect(fake.commands.has('ai4s')).toBe(true)
     expect(fake.commands.has('ai4scholar')).toBe(true)
@@ -59,7 +60,7 @@ describe('plugin mount', () => {
   })
 
   it('honors family toggles and the guidance switch', () => {
-    const fake = mount({ pubmed: false, googleScholar: false, googlePatents: false, chineseLiterature: false, arxiv: false, biorxiv: false, doi: false, autoCite: false, sciDraw: false, creditsTool: false, command: false, fullText: false, promptGuidance: false, unifiedSearch: false })
+    const fake = mount({ zoteroTools: false, pubmed: false, googleScholar: false, googlePatents: false, chineseLiterature: false, arxiv: false, biorxiv: false, doi: false, autoCite: false, sciDraw: false, creditsTool: false, command: false, fullText: false, promptGuidance: false, unifiedSearch: false })
     expect([...fake.tools.keys()].sort()).toEqual([
       'download_semantic',
       'get_semantic_author_batch', 'get_semantic_author_detail', 'get_semantic_author_papers', 'get_semantic_citations',
@@ -72,14 +73,14 @@ describe('plugin mount', () => {
   })
 
   it('registers no guidance when every family is off', () => {
-    const fake = mount({ semanticScholar: false, pubmed: false, googleScholar: false, googlePatents: false, chineseLiterature: false, arxiv: false, biorxiv: false, doi: false, autoCite: false, sciDraw: false, creditsTool: false, command: false })
+    const fake = mount({ zoteroTools: false, semanticScholar: false, pubmed: false, googleScholar: false, googlePatents: false, chineseLiterature: false, arxiv: false, biorxiv: false, doi: false, autoCite: false, sciDraw: false, creditsTool: false, command: false })
     expect(fake.tools.size).toBe(0) // search_papers registers nothing when no platform is enabled
     expect(fake.sections).toHaveLength(0)
   })
 
   it('still mounts when the commands service is absent', () => {
     const fake = mount({}, { apiKey: 'k', commands: false })
-    expect(fake.tools.size).toBe(43)
+    expect(fake.tools.size).toBe(47)
     expect(fake.commands.size).toBe(0)
   })
 
@@ -447,7 +448,7 @@ describe('settings namespace (rc.7 keyed card pairing)', () => {
   it('loads all tools on modern hosts whose settings service has no register method', () => {
     const fake = mount({}, { apiKey: 'test-key', settings: 'configForms' })
     expect(fake.settingsNamespaces.size).toBe(0)
-    expect(fake.tools.size).toBe(43)
+    expect(fake.tools.size).toBe(47)
   })
 
   it('registers the ai4scholar namespace when the settings service is composed', () => {

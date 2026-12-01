@@ -4,7 +4,7 @@
 
 API Key 保留在高级设置中。网页登录优先；退出网页登录后恢复使用原有手动 Key。过期的网页登录不会静默切换到另一个 Key 的账号。网页登录期间手工 Key 编辑区域禁用，避免把网页登录余额误标成手工 Key 的测试结果。
 
-宿主可能在远端，本版采用 RFC 8628 设备授权，不依赖本机回调端口。访问令牌 15 分钟，授权最长 90 天；凭据服务的原子 `modifyRecord` 排他执行续期。退出先撤销服务器授权，再清空本地记录；离线退出失败时保留记录并显示重试/网站撤销提示。旧宿主没有 grant 接口时仍可使用 API Key。
+宿主可能在远端，本版采用 RFC 8628 设备授权，不依赖本机回调端口。访问令牌 15 分钟，授权最长 90 天；凭据服务的原子 `modifyRecord` 排他执行续期。退出先撤销服务器授权，再清空本地记录；离线退出失败时保留记录并显示重试/网站撤销提示。插件需要支持 grant 的 Harness SDK。宿主配置未提供 grant 存储时仍可使用 API Key。
 
 服务端只注册 authenticated owner `connection.fetch` 路由 `/api/ai4scholar/account`，没有公开 webserver 回退。路径必须位于宿主的 `/api/` 通道内，否则真实宿主拒绝注册。支持的动作是 start/poll/cancel/logout；网页获取不到 access token、refresh token 或 device_code。凭据按 API origin 隔离，只允许 HTTPS 或本地开发用 loopback HTTP。测试或自部署域名下保存的授权不能用于正式站。
 

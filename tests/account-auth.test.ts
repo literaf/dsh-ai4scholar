@@ -56,6 +56,19 @@ describe('website account authorization', () => {
     expect([a,b]).toEqual([access('c'),access('c')])
     expect(h.fetcher).toHaveBeenCalledTimes(3)
   })
+  it('refreshes before long uploads while ordinary reads can still use the current token', async () => {
+    const h = harness(); await h.signIn(); h.advance(600_000)
+    expect(await h.auth.accessToken()).toBe(access())
+    expect(h.fetcher).toHaveBeenCalledTimes(2)
+    h.fetcher.mockResolvedValueOnce(Response.json(h.tokenBody('c', 'd')))
+    const peer = new AccountAuth(() => h.store, 'https://ai4scholar.net', h.fetcher, h.now)
+    expect(await Promise.all([h.auth.accessToken(420_000), peer.accessToken(420_000)]))
+      .toEqual([access('c'), access('c')])
+    expect(h.fetcher).toHaveBeenCalledTimes(3)
+    // A caller cannot force repeated refreshes by requesting more than a token's lifetime.
+    expect(await peer.accessToken(86_400_000)).toBe(access('c'))
+    expect(h.fetcher).toHaveBeenCalledTimes(3)
+  })
   it('retains the grant after a temporary network error, marks invalid refresh as expired', async () => {
     const h = harness(); await h.signIn(); h.advance(850_000)
     h.fetcher.mockRejectedValueOnce(new Error('provider secret must never leak'))

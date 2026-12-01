@@ -6,7 +6,7 @@ English | [中文](README_CN.md)
 
 [![npm](https://img.shields.io/npm/v/dsh-ai4scholar?label=npm)](https://www.npmjs.com/package/dsh-ai4scholar) [![CI](https://github.com/literaf/dsh-ai4scholar/actions/workflows/ci.yml/badge.svg)](https://github.com/literaf/dsh-ai4scholar/actions/workflows/ci.yml) [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-blue)](https://github.com/topics/dsh-plugin) [![license](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 
-**Search literature, read papers, follow citations, and create scientific figures inside DeepSeek Harness.** A sidebar workspace for direct searches, plus **43 native tools** for your chat model. Data services are provided by [ai4scholar.net](https://ai4scholar.net?src=dsh_ai4scholar).
+**Search literature, read papers, follow citations, and create scientific figures inside DeepSeek Harness.** A sidebar workspace for direct searches, plus **47 native tools** for your chat model. Data services are provided by [ai4scholar.net](https://ai4scholar.net?src=dsh_ai4scholar).
 
 [Install](#install-and-get-started) · [Slash commands](#slash-commands) · [Sources and costs](#sources-and-costs) · [Settings](#settings) · [Commercial licensing](COMMERCIAL-LICENSE.md)
 
@@ -132,6 +132,8 @@ Workspace results and recent searches remain in the current client session. Revi
 
 ## Boundaries and related plugins
 
+- **Local library tools** read the personal library without an AI4Scholar account or an external MCP server. Keep Zotero running with Local API enabled. Search covers title/author/year; `ai4s_zotero_read` supports bounded indexed text or lexical evidence retrieval from abstracts, notes, annotations and indexed text. It reports missing indexes and partial reads. Only annotation page labels are verified; it performs no OCR or whole-library semantic indexing.
+- **Save search results** from a paper’s detail panel into the library or a chosen collection. DOI/source identity and exact title–author–year matches prevent recognized duplicates; check failures block a blind save. This saves bibliographic metadata and source/PDF links, without downloading or attaching a PDF. Library writes still require Zotero authorization. Papers can also be added directly to the active research set.
 - **Abstracts, excerpts, and full text differ.** Chinese literature provides metadata and available abstracts. Excerpt search matches indexed titles, abstracts, or body passages. The `read_*` tools attempt to fetch accessible PDFs and extract their text; scanned/image-only PDFs cannot be extracted as ordinary text.
 - **PDF commands return links.** `/ai4s-pdf` does not save a file to your computer. Paywalled papers still require institutional-network or other applicable access.
 - **Citation direction and purpose matter.** References are outgoing; citations are incoming. Export formats a known paper; Cite adds references to prose. Google Scholar citation formats require the original paper ID returned by that source.
@@ -150,10 +152,11 @@ Workspace results and recent searches remain in the current client session. Revi
 ## Tools and advanced configuration
 
 <details>
-<summary>All 43 native tools</summary>
+<summary>All 47 native tools</summary>
 
 | Family |Tools | Cost |
 |---|---|---|
+| **Local Zotero** | `ai4s_zotero_browse`, `ai4s_zotero_search`, `ai4s_zotero_get_items`, `ai4s_zotero_read` — collections, metadata search, batch reads and indexed-text/evidence retrieval | free |
 | **Paper search** | `search_papers` — Semantic Scholar only by default; select PubMed, arXiv, Google Scholar, or Chinese literature via `sources` as needed. Multiple sources are merged by DOI / arXiv id / PMID / title, with multi-platform hits ranked first | per selected platform |
 | **Semantic Scholar** | `search_semantic`, `search_semantic_bulk`, `search_semantic_snippets` (full-text excerpts), `search_semantic_paper_match` (title → paper), `get_semantic_paper_detail`, `get_semantic_paper_batch`, `get_semantic_citations`, `get_semantic_references`, `get_semantic_paper_authors`, `search_semantic_authors`, `get_semantic_author_detail`, `get_semantic_author_batch`, `get_semantic_author_papers`, `get_semantic_recommendations`, `get_semantic_recommendations_for_paper`, `download_semantic`, `read_semantic_paper` | credits |
 | **PubMed** (biomedical & life sciences) | `search_pubmed`, `get_pubmed_paper_detail`, `get_pubmed_paper_batch`, `get_pubmed_citations`, `get_pubmed_related` | credits |
@@ -179,6 +182,7 @@ The bundle mounts one row (`id: ai4scholar`) with these defaults. Override from 
     apiKeyEnv: AI4SCHOLAR_API_KEY   # credential reference; the key itself never lives in config
     baseUrl: https://ai4scholar.net
     # tool families
+    zoteroTools: true                # four read-only local Zotero tools
     semanticScholar: true
     pubmed: true
     googleScholar: true

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { READING_THEMES, READING_THEME_KEY, readingTheme } from './reading-themes.js'
 import type { ReadingTheme } from './reading-themes.js'
@@ -8,9 +8,24 @@ export function useReadingTheme() {
     try { return readingTheme(localStorage.getItem(READING_THEME_KEY)) } catch { return 'neutral' }
   })
   useEffect(() => {
-    try { localStorage.setItem(READING_THEME_KEY, theme) } catch { /* The in-memory choice still works. */ }
-  }, [theme])
-  return [theme, setTheme] as const
+    const sync = (event: Event) => {
+      if (event instanceof StorageEvent) {
+        if (event.key === READING_THEME_KEY || event.key === null) setTheme(readingTheme(event.newValue))
+      } else if (event instanceof CustomEvent && typeof event.detail === 'string') setTheme(readingTheme(event.detail))
+    }
+    window.addEventListener('storage', sync)
+    window.addEventListener('ai4scholar:reading-theme-change', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('ai4scholar:reading-theme-change', sync)
+    }
+  }, [])
+  const chooseTheme = useCallback((next: ReadingTheme) => {
+    setTheme(next)
+    try { localStorage.setItem(READING_THEME_KEY, next) } catch { /* Keep mounted panels in sync even without storage. */ }
+    window.dispatchEvent(new CustomEvent('ai4scholar:reading-theme-change', { detail: next }))
+  }, [])
+  return [theme, chooseTheme] as const
 }
 
 export function ReadingThemePicker({ t, theme, onChange, onOpen }: PropsLocale<'ai4scholar'> & {

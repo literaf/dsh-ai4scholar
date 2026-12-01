@@ -1,3 +1,5 @@
+import type { WorkbenchItem } from '../shared/workbench.js'
+import type { ZoteroPaperMatch, ZoteroSaveResult } from '../shared/zotero.js'
 import { createCardStore } from './controller.js'
 import { ZOTERO_ROUTE } from '../shared/zotero.js'
 import type {
@@ -204,12 +206,14 @@ export class ZoteroLibraryController {
   }
 
   async authorize(): Promise<{ authorized: boolean; remember: boolean }> {
-    return await mutateZoteroRoute('POST', 'authorize', {})
+    const result = await mutateZoteroRoute<{ authorized: boolean; remember: boolean }>('POST', 'authorize', {})
+    this.patch({ connection: { ...this.state.connection, writeAuthorized: result.authorized } })
+    return result
   }
 
-  private async write(method: 'POST' | 'PATCH' | 'DELETE', action: string, body: Record<string, unknown>): Promise<void> {
+  private async write<T = unknown>(method: 'POST' | 'PATCH' | 'DELETE', action: string, body: Record<string, unknown>): Promise<T> {
     try {
-      await mutateZoteroRoute(method, action, body)
+      return await mutateZoteroRoute<T>(method, action, body)
     } finally {
       // A one-time grant is consumed on both success and a rejected write.
       try {
@@ -221,8 +225,18 @@ export class ZoteroLibraryController {
     }
   }
 
+  async matchPaper(paper: WorkbenchItem, signal: AbortSignal): Promise<ZoteroPaperMatch> {
+    return mutateZoteroRoute('POST', 'match-paper', { paper }, signal)
+  }
+
+  async savePaper(paper: WorkbenchItem, collection?: string): Promise<ZoteroSaveResult> {
+    const result = await this.write<ZoteroSaveResult>('POST', 'save-paper', { paper, ...(collection ? { collection } : {}) })
+    await this.refresh()
+    return result
+  }
+
   async createNote(parentItem: string, note: string): Promise<void> {
-    await this.write('POST', 'create-note', { parentItem, note })
+    await this.write('POST', 'create-note', { parentItem, note: `<p>${note.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/\n/gu, '<br>')}</p>` })
     await this.selectItem(parentItem)
   }
 

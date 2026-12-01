@@ -19,6 +19,7 @@ import { CreditLedger, makeCreditsFolder, makeCredentialResolvers } from './runt
 import { AccountAuth, installAccount } from './account-auth.js'
 import { applyKeyRevealRoute } from './key-reveal.js'
 import { applyWorkbenchRoute } from './workbench.js'
+import { applyZoteroTools } from './tools/zotero.js'
 import { applyZoteroRoute } from './zotero-route.js'
 import { applyUpdateRoute } from './update.js'
 import { applyCommandCardRoute } from './command-card.js'
@@ -76,6 +77,8 @@ export interface Config {
   apiKeyEnv?: string
   /** Register the Semantic Scholar tools. */
   semanticScholar?: boolean
+  /** Read-only tools for the local Zotero personal library. */
+  zoteroTools?: boolean
   /** Register the PubMed tools. */
   pubmed?: boolean
   /** Register the Google Scholar tool. */
@@ -170,6 +173,7 @@ const ResultsPerSourceSchema = Schema.object(Object.fromEntries(UNIFIED_SOURCES.
 export const Config: Schema<Config> = Schema.object({
   baseUrl: Schema.string().default('https://ai4scholar.net').description('ai4scholar.net API origin.'),
   apiKeyEnv: Schema.string().default('AI4SCHOLAR_API_KEY').description('Credential reference holding the AI4Scholar API key.'),
+  zoteroTools: Schema.boolean().default(true).description('Register read-only local Zotero tools (no account required).'),
   semanticScholar: Schema.boolean().default(true).description('Register the Semantic Scholar tools.'),
   pubmed: Schema.boolean().default(true).description('Register the PubMed tools.'),
   googleScholar: Schema.boolean().default(true).description('Register the Google Scholar tool.'),
@@ -301,6 +305,7 @@ export function apply(ctx: Context, config: Config): void {
     creditsOf: makeCreditsFolder(ledger, resolved.showCredits),
   }
 
+  if (resolved.zoteroTools) applyZoteroTools(ctx, resolved.toolTimeoutMs)
   if (resolved.semanticScholar) applySemanticScholarTools(ctx, runtime, resolved.fullText)
   if (resolved.pubmed) applyPubmedTools(ctx, runtime)
   if (resolved.googleScholar) {
@@ -350,6 +355,7 @@ export function apply(ctx: Context, config: Config): void {
 
   if (resolved.promptGuidance) {
     const text = buildGuidance({
+      zotero: resolved.zoteroTools,
       semanticScholar: resolved.semanticScholar,
       pubmed: resolved.pubmed,
       googleScholar: resolved.googleScholar,

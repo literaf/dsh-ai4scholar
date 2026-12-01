@@ -84,6 +84,7 @@ export interface ZoteroItemDetail extends ZoteroItemSummary {
   notes: ZoteroNote[]
   annotations: ZoteroAnnotation[]
   fulltext?: ZoteroFulltext
+  warnings?: string[]
 }
 
 export interface ZoteroItemsResult {
@@ -91,6 +92,15 @@ export interface ZoteroItemsResult {
   total: number
   offset: number
   limit: number
+}
+
+export interface ZoteroPaperMatch {
+  items: Array<{ key: string; title: string }>
+}
+
+export interface ZoteroSaveResult {
+  kind: 'created' | 'existing'
+  key: string
 }
 
 export type ZoteroResponse<T> =

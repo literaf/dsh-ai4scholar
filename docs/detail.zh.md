@@ -1,6 +1,6 @@
 # Ai4Scholar 学术研究
 
-在 DeepSeek Harness 中直接检索文献，或通过聊天调用 **43 个原生工具**完成论文定位、阅读、引用追踪和科研配图。由 [ai4scholar.net](https://ai4scholar.net?src=dsh_ai4scholar) 提供数据服务。
+在 DeepSeek Harness 中直接检索文献，或通过聊天调用 **47 个原生工具**完成论文定位、阅读、引用追踪和科研配图。由 [ai4scholar.net](https://ai4scholar.net?src=dsh_ai4scholar) 提供数据服务。
 
 ## 开始使用
 

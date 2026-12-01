@@ -18,17 +18,19 @@ const paper: ZoteroItemDetail = {
   abstract: 'A bounded finding', collections: [], attachments: [], notes: [], annotations: [],
 }
 
-async function fixture(collections: ZoteroCollection[] = []) {
+async function fixture(collections: ZoteroCollection[] = [], itemTotal = 1) {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0 })
   const controller = new WorkbenchController()
   controller.store.set({ ...controller.store.getSnapshot(), loading: false,
     catalog: { defaultSource: 'semantic-scholar', sources: [{ id: 'semantic-scholar', defaultLimit: 10, maxLimit: 100, needsKey: false }] },
     history: [{ source: 'semantic-scholar', query: 'Saved question' }],
   })
-  const library = new ZoteroLibraryController(async <T,>(action: string): Promise<T> => {
+  const libraryRequests: { action: string; query: Record<string, string | number | undefined> }[] = []
+  const library = new ZoteroLibraryController(async <T,>(action: string, query: Record<string, string | number | undefined>): Promise<T> => {
+    libraryRequests.push({ action, query })
     if (action === 'status') return { connected: true } as T
     if (action === 'collections') return collections as T
-    if (action === 'items') return { items: [paper], total: 1, offset: 0, limit: 40 } as T
+    if (action === 'items') return { items: query.q === 'no-match' ? [] : [paper], total: query.q === 'no-match' ? 0 : itemTotal, offset: query.offset ?? 0, limit: 40 } as T
     return paper as T
   })
   const researchSets = new ResearchSetController('workspace-test')
@@ -56,7 +58,14 @@ async function fixture(collections: ZoteroCollection[] = []) {
     await act(async () => button!.click())
   }
   const close = async () => { await act(async () => root.unmount()); element.remove(); controller.dispose() }
-  return { controller, workspace, props, element, click, close }
+  const fill = async (selector: string, value: string) => {
+    const input = element.querySelector<HTMLInputElement>(selector)!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  return { controller, workspace, props, element, libraryRequests, click, fill, close }
 }
 
 describe('integrated research workspace', () => {
@@ -170,8 +179,6 @@ describe('integrated research workspace', () => {
     try {
       await f.click('.ai4s-workspace-nav button:nth-child(2)')
       const children = f.element.querySelector<HTMLElement>('.ai4s-zotero-collection-children')!
-      expect(children.hidden).toBe(false)
-      await f.click('.ai4s-zotero-collection-toggle')
       expect(children.hidden).toBe(true)
       expect(f.element.querySelector('.ai4s-zotero-collection-toggle')!.getAttribute('aria-expanded')).toBe('false')
       expect(f.workspace.library.store.getSnapshot().collectionKey).toBe('')
@@ -180,6 +187,86 @@ describe('integrated research workspace', () => {
       expect(f.workspace.library.store.getSnapshot().collectionKey).toBe('CHILD')
       expect(f.element.querySelector('.ai4s-zotero-detail')).toBeNull()
       expect(children.hidden).toBe(false)
+    } finally { await f.close() }
+  })
+
+  it('finds nested collections with their ancestors, preserving selection when the filter is cleared', async () => {
+    const f = await fixture([
+      { key: 'ROOT', name: 'Journals', itemCount: 0 },
+      { key: 'CHILD', parentKey: 'ROOT', name: 'Cell Biology', itemCount: 1 },
+      { key: 'SIBLING', parentKey: 'ROOT', name: 'Nature', itemCount: 2 },
+      { key: 'LEAF', name: 'Reviews', itemCount: 3 },
+    ])
+    try {
+      await f.click('.ai4s-workspace-nav button:nth-child(2)')
+      const before = f.libraryRequests.length
+      await f.fill('.ai4s-zotero-collection-search input', 'cELL')
+      expect(f.libraryRequests).toHaveLength(before)
+      const tree = f.element.querySelector('.ai4s-zotero-tree')!
+      expect(tree.textContent).toContain('Journals')
+      expect(tree.textContent).toContain('Cell Biology')
+      expect(tree.textContent).not.toContain('Nature')
+      expect(tree.textContent).not.toContain('Reviews')
+      expect(tree.querySelector<HTMLElement>('.ai4s-zotero-collection-children')!.hidden).toBe(false)
+      await f.click('.ai4s-zotero-collection-children .ai4s-zotero-collection')
+      expect(f.libraryRequests.at(-1)?.query.collection).toBe('CHILD')
+      expect(f.element.querySelector('.ai4s-zotero-breadcrumbs')!.textContent).toContain('Journals/Cell Biology')
+      expect(f.element.querySelector<HTMLInputElement>('.ai4s-zotero-search input')!.placeholder).toContain('Cell Biology')
+      await f.click('.ai4s-zotero-collection-search button')
+      expect(tree.textContent).toContain('Nature')
+      expect(tree.querySelector('[aria-current="page"]')!.textContent).toContain('Cell Biology')
+      expect(tree.querySelector<HTMLElement>('.ai4s-zotero-collection-children')!.hidden).toBe(false)
+      expect(document.activeElement).toBe(f.element.querySelector('.ai4s-zotero-collection-search input'))
+      await f.click('.ai4s-zotero-breadcrumbs>button')
+      expect(f.workspace.library.store.getSnapshot().collectionKey).toBe('')
+      expect(f.element.querySelectorAll('.ai4s-zotero-crumb')).toHaveLength(0)
+    } finally { await f.close() }
+  })
+
+  it('expands and collapses the collection tree without changing the library scope, and handles no filter matches', async () => {
+    const f = await fixture([
+      { key: 'ROOT', name: 'Journals', itemCount: 0 },
+      { key: 'CHILD', parentKey: 'ROOT', name: 'Cell', itemCount: 1 },
+    ])
+    try {
+      await f.click('.ai4s-workspace-nav button:nth-child(2)')
+      const children = f.element.querySelector<HTMLElement>('.ai4s-zotero-collection-children')!
+      const before = f.libraryRequests.length
+      await f.click('.ai4s-zotero-tree-toggle')
+      expect(children.hidden).toBe(false)
+      await f.click('.ai4s-zotero-tree-toggle')
+      expect(children.hidden).toBe(true)
+      await f.fill('.ai4s-zotero-collection-search input', 'missing collection')
+      expect(f.element.querySelector('.ai4s-zotero-tree [role="status"]')!.textContent).toBe('没有匹配的分类')
+      await f.click('.ai4s-zotero-collection-search button')
+      expect(f.element.querySelector<HTMLElement>('.ai4s-zotero-collection-children')!.hidden).toBe(true)
+      expect(f.libraryRequests).toHaveLength(before)
+      expect(f.workspace.library.store.getSnapshot().collectionKey).toBe('')
+    } finally { await f.close() }
+  })
+
+  it('keeps searches scoped through paging and clears both the query and page, including empty results', async () => {
+    const f = await fixture([{ key: 'ROOT', name: 'Journals', itemCount: 81 }], 81)
+    try {
+      await f.click('.ai4s-workspace-nav button:nth-child(2)')
+      await f.click('.ai4s-zotero-tree .ai4s-zotero-collection')
+      await f.fill('.ai4s-zotero-search input', '2024')
+      await f.click('.ai4s-zotero-search button[type="submit"]')
+      expect(f.libraryRequests.at(-1)?.query).toMatchObject({ collection: 'ROOT', q: '2024', offset: 0 })
+      expect(f.element.querySelector('.ai4s-zotero-search-summary')!.textContent).toContain('2024')
+      await f.click('.ai4s-zotero-pagination button:last-child')
+      expect(f.libraryRequests.at(-1)?.query).toMatchObject({ collection: 'ROOT', q: '2024', offset: 40 })
+      await f.click('.ai4s-zotero-clear-search')
+      expect(f.libraryRequests.at(-1)?.query).toMatchObject({ collection: 'ROOT', q: undefined, offset: 0 })
+      expect(f.element.querySelector('.ai4s-zotero-search-summary')).toBeNull()
+      expect(document.activeElement).toBe(f.element.querySelector('.ai4s-zotero-search input'))
+      await f.fill('.ai4s-zotero-search input', 'no-match')
+      await f.click('.ai4s-zotero-search button[type="submit"]')
+      expect(f.element.querySelectorAll('.ai4s-zotero-item')).toHaveLength(0)
+      expect(f.element.querySelector('.ai4s-zotero-range')!.textContent).toBe('0–0 / 0 篇')
+      await f.click('.ai4s-zotero-search-summary button')
+      expect(f.element.querySelectorAll('.ai4s-zotero-item')).toHaveLength(1)
+      expect(f.workspace.library.store.getSnapshot().collectionKey).toBe('ROOT')
     } finally { await f.close() }
   })
 

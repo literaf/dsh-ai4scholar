@@ -6,7 +6,7 @@
 
 [![npm](https://img.shields.io/npm/v/dsh-ai4scholar?label=npm)](https://www.npmjs.com/package/dsh-ai4scholar) [![CI](https://github.com/literaf/dsh-ai4scholar/actions/workflows/ci.yml/badge.svg)](https://github.com/literaf/dsh-ai4scholar/actions/workflows/ci.yml) [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-blue)](https://github.com/topics/dsh-plugin) [![license](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 
-**在 DeepSeek Harness 中检索文献、阅读论文、追踪引用和制作科研配图。** 一个可直接使用的侧栏工作台，加上供聊天模型调用的 **43 个原生工具**。数据服务由 [ai4scholar.net](https://ai4scholar.net?src=dsh_ai4scholar) 提供。
+**在 DeepSeek Harness 中检索文献、阅读论文、追踪引用和制作科研配图。** 一个可直接使用的侧栏工作台，加上供聊天模型调用的 **47 个原生工具**。数据服务由 [ai4scholar.net](https://ai4scholar.net?src=dsh_ai4scholar) 提供。
 
 [安装](#安装与开始使用) · [斜杠命令](#斜杠命令) · [来源与费用](#来源与费用) · [设置](#设置) · [商业授权](COMMERCIAL-LICENSE.md)
 
@@ -139,6 +139,8 @@ dsh web
 
 ## 使用边界与相关插件
 
+- **本地文库工具**直接读取个人文库，无需 AI4Scholar 账户或外部 MCP 服务。需运行 Zotero 并启用 Local API。搜索覆盖标题、作者和年份；`ai4s_zotero_read` 可分段读取索引全文，或按词匹配摘要、笔记、标注与正文片段。缺失索引、部分读取失败会明确返回；只有标注携带真实页码，不进行 OCR 或全库语义索引。
+- **保存搜索结果**：在论文详情选择文库或目标分类，授权后保存。按 DOI、来源标识或严格的标题＋作者＋年份识别重复项；查重失败时不能直接保存。本次保存题录与来源/PDF 链接，不下载或附加 PDF。也可以直接加入当前研究集。
 - **摘要、全文片段和整篇全文不同。** 中文文献返回题录与可用摘要；全文片段来自索引中的标题、摘要或正文；`read_*` 才会尝试获取可访问 PDF 并抽取全文。扫描版或纯图片 PDF 无法直接按文本抽取。
 - **PDF 命令返回链接。** `/ai4s-pdf` 不等于把文件保存到电脑。付费文章仍需要机构网络或相应访问权限。
 - **引用的方向与用途不同。** References 是“它引用了谁”，Citations 是“谁引用了它”；Export 获取已有论文的引用格式，Cite 为一段文字补引用。Google Scholar 引用格式需要该来源返回的原始论文 ID。
@@ -157,10 +159,11 @@ dsh web
 ## 工具与高级配置
 
 <details>
-<summary>展开全部 43 个原生工具</summary>
+<summary>展开全部 47 个原生工具</summary>
 
 | 家族 |工具 | 计费 |
 |---|---|---|
+| **本地 Zotero** | `ai4s_zotero_browse`、`ai4s_zotero_search`、`ai4s_zotero_get_items`、`ai4s_zotero_read`：分类浏览、元数据搜索、批量读取、索引全文与证据片段检索 | 免费 |
 | **论文检索** | `search_papers`——默认只查 Semantic Scholar；通过 `sources` 按需选择 PubMed、arXiv、Google Scholar、中文文献。多平台结果按 DOI / arXiv id / PMID / 标题去重合并，同时命中的排前面 | 按所选平台计 |
 | **Semantic Scholar** | `search_semantic`、`search_semantic_bulk`、`search_semantic_snippets`（全文片段）、`search_semantic_paper_match`（标题→论文）、`get_semantic_paper_detail`、`get_semantic_paper_batch`、`get_semantic_citations`、`get_semantic_references`、`get_semantic_paper_authors`、`search_semantic_authors`、`get_semantic_author_detail`、`get_semantic_author_batch`、`get_semantic_author_papers`、`get_semantic_recommendations`、`get_semantic_recommendations_for_paper`、`download_semantic`、`read_semantic_paper` | 积分 |
 | **PubMed**（生物医学） | `search_pubmed`、`get_pubmed_paper_detail`、`get_pubmed_paper_batch`、`get_pubmed_citations`、`get_pubmed_related` | 积分 |
@@ -186,6 +189,7 @@ dsh web
     apiKeyEnv: AI4SCHOLAR_API_KEY   # 凭据引用名；Key 本身永远不写进配置
     baseUrl: https://ai4scholar.net
     # 工具家族开关
+    zoteroTools: true                # 四个只读的本地 Zotero 工具
     semanticScholar: true
     pubmed: true
     googleScholar: true

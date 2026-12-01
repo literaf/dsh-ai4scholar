@@ -254,6 +254,19 @@ export const WORKBENCH_CSS = `
 }
 ${WORKSPACE_CSS}
 @media(prefers-reduced-motion:reduce){.ai4s-wb *{animation:none!important;transition:none!important}}
+
+.ai4s-zotero-note-editor { min-height: 140px; padding: 14px; border: 1px solid var(--wb-border); border-radius: 10px; background: var(--wb-panel); color: var(--wb-text); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai4s-zotero-note-editor:focus { outline: 2px solid var(--ws-accent, var(--wb-text)); outline-offset: 2px; }
+.ai4s-zotero-note-editor [data-ai4s-protected] { border-radius: 3px; background: var(--ws-accent-soft, var(--wb-bg)); }
+.ai4s-zotero-note-editor img { max-width: 100%; }
+
+.ai4s-paper-library { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--wb-border); }
+.ai4s-paper-library-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ai4s-paper-collection { position: relative; min-width: 100px; max-width: min(100%, 280px); flex: 1 1 160px; }
+.ai4s-paper-collection svg { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--wb-muted); pointer-events: none; }
+.ai4s-paper-library select { appearance: none; width: 100%; min-height: 34px; padding: 7px 30px 7px 10px; border: 1px solid var(--wb-border); border-radius: 8px; color: var(--wb-text); background: var(--wb-panel); font: inherit; text-overflow: ellipsis; }
+.ai4s-paper-library-error { display: flex; align-items: center; gap: 10px; margin-top: 10px; overflow-wrap: anywhere; color: var(--wb-muted); font-size: 12px; }
+.ai4s-paper-library-error span { min-width: 0; flex: 1; }
 `
 export function installWorkbenchStyles(): () => void {
   if (typeof document === 'undefined') return () => {}

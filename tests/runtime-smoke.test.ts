@@ -32,8 +32,9 @@ describe.skipIf(!existsSync(LIB_ENTRY))('built plugin in the real tool runtime',
 
     const fiber = await ctx.plugin(plugin, { googleScholar: false })
     const names = ctx.tools.schemas().map((s) => s.name).sort()
-    expect(names).toHaveLength(39) // 43 defaults minus four Google Scholar tools
+    expect(names).toHaveLength(43) // 47 defaults minus four Google Scholar tools
     expect(names).not.toContain('search_google_scholar')
+    expect(names).toContain('ai4s_zotero_read')
     for (const expected of ['search_semantic', 'search_chinese', 'search_pubmed', 'search_arxiv', 'read_by_doi', 'auto_cite', 'sci_draw', 'get_ai4scholar_credits']) expect(names).toContain(expected)
     const schema = ctx.tools.schemas().find((s) => s.name === 'search_semantic')!
     expect(schema.parameters).toMatchObject({ type: 'object', required: ['query'] })

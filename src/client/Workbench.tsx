@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { ComponentType, CSSProperties } from 'react'
+import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { Ai4ScholarPluginConfig } from './Card.js'
@@ -26,6 +26,7 @@ import { ZOTERO_TAB_ID, ZOTERO_TAB_KIND } from '../shared/zotero.js'
 import { ResearchAssistant, ResearchOverview } from './ResearchWorkspace.js'
 import type { ResearchWorkspace, WorkspaceTab } from './ResearchWorkspace.js'
 import type { AssistantOutcome } from './assistant-handoff.js'
+import { PaperLibraryActions } from './PaperLibraryActions.js'
 import { ReadingThemePicker, useReadingTheme } from './ReadingThemePicker.js'
 
 export interface WorkbenchFace extends Ai4ScholarCardFace {
@@ -197,6 +198,23 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     connectHint: t('wbZoteroConnectHint'),
     refresh: t('wbZoteroRefresh'),
     search: t('wbZoteroSearch'),
+    clearSearch: t('wbZoteroClearSearch'),
+    searchCollection: t('wbZoteroSearchCollection'),
+    searchResults: t('wbZoteroSearchResults'),
+    filterCollections: t('wbZoteroFilterCollections'),
+    clearCollectionFilter: t('wbZoteroClearCollectionFilter'),
+    noMatchingCollections: t('wbZoteroNoMatchingCollections'),
+    expandAllCollections: t('wbZoteroExpandAllCollections'),
+    collapseAllCollections: t('wbZoteroCollapseAllCollections'),
+    showCollections: t('wbZoteroShowCollections'),
+    hideCollections: t('wbZoteroHideCollections'),
+    browseLibrary: t('wbZoteroBrowseLibrary'),
+    collectionPath: t('wbZoteroCollectionPath'),
+    itemRange: t('wbZoteroItemRange'),
+    itemTitle: t('wbZoteroItemTitle'),
+    itemYear: t('wbZoteroItemYear'),
+    itemVenue: t('wbZoteroItemVenue'),
+    itemFile: t('wbZoteroItemFile'),
     collections: t('wbZoteroCollections'),
     expandCollection: t('wbZoteroExpandCollection'),
     collapseCollection: t('wbZoteroCollapseCollection'),
@@ -274,7 +292,7 @@ function showAssistant(right: AssistantSidebar | undefined, sessionId: string): 
   return true
 }
 
-function Detail({ item, query, t, onClose }: { item: WorkbenchItem; query: string; t: Translate; onClose(): void }) {
+function Detail({ item, query, t, onClose, children }: { item: WorkbenchItem; query: string; t: Translate; onClose(): void; children?: ReactNode }) {
   const [copy, setCopy] = useState<'copied' | 'error' | undefined>()
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -393,6 +411,7 @@ function Detail({ item, query, t, onClose }: { item: WorkbenchItem; query: strin
               </a>
             ) : null}
           </div>
+          {children}
           {copy ? (
             <p role="status" className="ai4s-wb-muted">
               {t(copy === 'copied' ? 'wbCopied' : 'wbCopyFailed')}
@@ -1125,7 +1144,9 @@ export function Ai4ScholarWorkbench(props: Props) {
                       >
                         <span />
                       </div>
-                      <Detail item={selected} query={result.query} t={t} onClose={closeDetails} />
+                      <Detail item={selected} query={result.query} t={t} onClose={closeDetails}>
+                        {workspace && selected.kind === 'paper' ? <PaperLibraryActions key={`${selected.source}:${selected.id}`} paper={selected} workspace={workspace} t={t} onOpen={key => { navigate('library'); void workspace.library.selectItem(key, true) }} /> : null}
+                      </Detail>
                     </>
                   ) : null}
                 </div>
@@ -1167,6 +1188,25 @@ export function Ai4ScholarWorkbench(props: Props) {
       </aside> : null}
     </main>
   )
+}
+
+export function Ai4ScholarLibraryPanel({ t, workspace, onSend }: PropsLocale<'ai4scholar'> & {
+  workspace: ResearchWorkspace; onSend(text: string): Promise<AssistantOutcome>;
+}) {
+  const [theme] = useReadingTheme()
+  return <div className="ai4s-wb ai4s-conversation-panel ai4s-wb-zotero-host" data-reading-theme={theme}>
+    <ZoteroLibraryDock layout="conversation" copy={zoteroCopy(t)} controller={workspace.library}
+      researchSets={workspace.researchSets} onSendToAssistant={onSend} />
+  </div>
+}
+
+export function Ai4ScholarAssistantPanel({ t, contextValue, onSend }: PropsLocale<'ai4scholar'> & {
+  contextValue: string; onSend(text: string): Promise<AssistantOutcome>;
+}) {
+  const [theme] = useReadingTheme()
+  return <div className="ai4s-wb ai4s-conversation-panel ai4s-wb-assistant-host" data-reading-theme={theme}>
+    <AssistantDock copy={assistantCopy(t)} contextValue={contextValue} onSend={onSend} />
+  </div>
 }
 
 interface WorkbenchSlots {
@@ -1286,7 +1326,7 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
       const t = ctx.locale.bind(NS) as unknown as Translate
       const list = (ctx.get('sessions') as unknown as { list?: { getSnapshot(): { byId?: Record<string, { displayTitle?: string }> } } } | undefined)?.list?.getSnapshot()
       const title = list?.byId?.[sessionId]?.displayTitle ?? t('wbAssistantContext')
-      return <div className="ai4s-wb ai4s-wb-assistant-host"><AssistantDock copy={assistantCopy(t)} contextValue={title} onSend={(text) => promptConversation(ctx, sessionId, text)}/></div>
+      return <Ai4ScholarAssistantPanel t={t} contextValue={title} onSend={(text) => promptConversation(ctx, sessionId, text)} />
     }
     const assistantSlots = ctx.slots as unknown as {
       inject(name: string, callback: () => () => void): () => void
@@ -1295,12 +1335,9 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
     assistantSlots.inject('sidebar.right.pane.tab', () => assistantSlots.register({ name: 'sidebar.right.pane.tab', key: ASSISTANT_TAB_ID }, Body))
     const ZoteroBody = ({ sessionId }: { sessionId: string }) => {
       const t = ctx.locale.bind(NS) as unknown as Translate
-      return <div className="ai4s-wb ai4s-wb-zotero-host"><ZoteroLibraryDock
-        copy={zoteroCopy(t)}
-        controller={zoteroControllerFor(sessionId)}
-        researchSets={researchSetControllerFor(sessionId)}
-        onSendToAssistant={(text) => promptConversation(ctx, sessionId, text)}
-      /></div>
+      return <Ai4ScholarLibraryPanel t={t}
+        workspace={{ library: zoteroControllerFor(sessionId), researchSets: researchSetControllerFor(sessionId) }}
+        onSend={(text) => promptConversation(ctx, sessionId, text)} />
     }
     assistantSlots.inject('sidebar.right.pane.tab', () => assistantSlots.register({ name: 'sidebar.right.pane.tab', key: ZOTERO_TAB_ID }, ZoteroBody))
 

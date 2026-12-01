@@ -31,7 +31,11 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm test
       - name: pack (publish dry run)
-        run: pnpm pack --pack-destination /tmp
+        run: pnpm pack --pack-destination "$RUNNER_TEMP/ai4scholar-package"
+      - name: install and load the packed plugin without build scripts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ai4scholar-clean" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org "$RUNNER_TEMP"/ai4scholar-package/*.tgz
+          node scripts/check-installed-package.mjs "$RUNNER_TEMP/ai4scholar-clean"
 
   plugin-pages:
     name: native plugin pages (current published Harness)

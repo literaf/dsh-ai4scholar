@@ -26,6 +26,22 @@ function routeFixture() {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('standalone Zotero route', () => {
+  it('continues a collection listing when the server caps the page below the requested limit', async () => {
+    const { route } = routeFixture()
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const start = new URL(String(input)).searchParams.get('start')
+      return Response.json(start === '0'
+        ? [{ key: 'ROOT0001', data: { name: 'First' } }, { key: 'ROOT0002', data: { name: 'Second' } }]
+        : [{ key: 'ROOT0003', data: { name: 'Third' } }], { headers: { 'total-results': '3' } })
+    })
+    vi.stubGlobal('fetch', fetch)
+    const response = await route.fetch(new Request('http://dsh.local/api/ai4scholar/zotero?action=collections'))
+    const result = await response.json()
+    expect(result.value).toHaveLength(3)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(new URL(String(fetch.mock.calls[1]![0])).searchParams.get('start')).toBe('2')
+  })
+
   it('normalizes collections and keeps the parent relationship', async () => {
     const { route } = routeFixture()
     const fetch = vi.fn(async () => new Response(JSON.stringify([
@@ -46,14 +62,14 @@ describe('standalone Zotero route', () => {
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/users/0/collections?'), expect.objectContaining({ headers: expect.any(Object) }))
   })
 
-  it('returns normalized items with child PDF information', async () => {
+  it('returns normalized items with best-attachment information in one request', async () => {
     const { route } = routeFixture()
     const fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.includes('/children')) {
         return new Response(JSON.stringify([{ key: 'PDF00001', data: { itemType: 'attachment', filename: 'paper.pdf', contentType: 'application/pdf' } }]), { headers: { 'total-results': '1' } })
       }
-      return new Response(JSON.stringify([{ key: 'ITEM0001', meta: { numChildren: 1, parsedDate: '2024-03-01' }, data: {
+      return new Response(JSON.stringify([{ key: 'ITEM0001', links: { attachment: { attachmentType: 'application/pdf' } }, meta: { numChildren: 1, parsedDate: '2024-03-01' }, data: {
         itemType: 'journalArticle', title: 'A local paper', creators: [{ firstName: 'Ada', lastName: 'Lovelace' }], publicationTitle: 'Journal', DOI: '10.1000/example', tags: [{ tag: 'to-read' }],
       } }]), { headers: { 'total-results': '1' } })
     })
@@ -64,7 +80,7 @@ describe('standalone Zotero route', () => {
       ok: true,
       value: { total: 1, items: [{ key: 'ITEM0001', title: 'A local paper', year: '2024', hasPdf: true, tags: ['to-read'] }] },
     })
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledTimes(1)
     // Zotero's negative itemType scope can re-include children even on /top.
     const listUrl = new URL(String(fetch.mock.calls[0]?.[0]))
     expect(listUrl.pathname).toBe('/api/users/0/items/top')

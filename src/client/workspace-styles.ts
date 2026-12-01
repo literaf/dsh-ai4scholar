@@ -1,9 +1,13 @@
 import { HOME_CSS } from './home-styles.js'
 import { READING_THEME_CSS } from './reading-themes.js'
+import { LIBRARY_BROWSE_CSS } from './library-browse-styles.js'
+import { CONVERSATION_PANEL_CSS } from './conversation-panel-styles.js'
 
 /** The full workbench shell; keep native conversation sidebars compact. */
 export const WORKSPACE_CSS = `
 /* The host reserves window controls horizontally; no extra titlebar-height inset. */
+/* Keep toolbar/popover stacking inside the workbench, below the host's sidebar controls. */
+.ai4s-wb-shell{isolation:isolate}
 .ai4s-wb-shell{--wb-bg:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1,#fff));--ws-accent:var(--wb-text);--ws-accent-soft:color-mix(in srgb,var(--wb-text) 5%,var(--wb-bg));--ws-canvas:var(--dsw-alias-bg-base,color-mix(in srgb,var(--wb-text) 2%,var(--wb-bg)));--ws-shadow:0 2px 4px #00000003,0 8px 24px #00000004;--ws-edge:color-mix(in srgb,var(--wb-text) 10%,transparent);position:relative;flex-direction:row;background:var(--ws-canvas);padding:0;overflow:hidden;font-family:var(--dsw-font-family,var(--dsh-font-family-content,system-ui,sans-serif));-webkit-font-smoothing:antialiased}
 .ai4s-workbench-stage{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;container:ai4s-stage / inline-size}
 .ai4s-workbench-stage>.ai4s-wb-header{gap:12px;flex-wrap:nowrap;padding:14px 18px 12px max(18px,var(--dsh-frame-leading-clearance,0px));margin:0;min-height:66px}
@@ -204,4 +208,6 @@ body[data-ds-dark-theme] .ai4s-wb-shell{color-scheme:dark}
 }
 ${HOME_CSS}
 ${READING_THEME_CSS}
+${LIBRARY_BROWSE_CSS}
+${CONVERSATION_PANEL_CSS}
 `
