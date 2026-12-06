@@ -63,9 +63,9 @@ export const LIBRARY_DETAIL_CSS = `
 .ai4s-reading-badge[data-reading=reading]{color:var(--ws-accent,var(--wb-text))}
 .ai4s-reading-badge[data-reading=read]::before{content:'✓ ';}
 .ai4s-reading-badge[data-reading=reading]::before{content:'◐ ';}
-.ai4s-reading-filter,.ai4s-reading-control{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--wb-muted)}
-.ai4s-reading-filter{padding:6px 14px;border-bottom:1px solid var(--wb-rule)}
-.ai4s-zotero .ai4s-reading-filter select,.ai4s-zotero .ai4s-reading-control select{width:auto;min-width:0;padding:4px 8px;font:inherit;font-size:12px;border:1px solid var(--wb-border);border-radius:6px;background:var(--wb-panel);color:var(--wb-text)}
+.ai4s-reading-control{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--wb-muted)}
+.ai4s-zotero select.ai4s-reading-filter{flex:none;height:26px;padding:0 6px!important;color:var(--wb-muted)!important}
+.ai4s-zotero select.ai4s-reading-filter,.ai4s-zotero .ai4s-reading-control select{width:auto;min-width:0;padding:4px 8px;font:inherit;font-size:12px;border:1px solid var(--wb-border);border-radius:6px;background:var(--wb-panel);color:var(--wb-text)}
 /* Keep the underlying library at its original width and scroll position. */
 .ai4s-zotero{position:relative;isolation:isolate}
 .ai4s-zotero-content{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden}

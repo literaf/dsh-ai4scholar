@@ -86,8 +86,7 @@ export const WORKSPACE_CSS = `
 .ai4s-wb-shell .ai4s-wb-search-box:focus-within,.ai4s-wb-shell .ai4s-assistant-compose:focus-within{border-color:var(--ws-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--ws-accent) 9%,transparent)}
 .ai4s-workspace-library .ai4s-zotero-head{background:var(--wb-bg)}
 .ai4s-workspace-library .ai4s-zotero-collection-row.is-selected{background:var(--ws-accent-soft);color:var(--ws-accent);font-weight:600}
-.ai4s-workspace-library .ai4s-zotero-item{padding:11px 10px;border-radius:10px;gap:6px}
-.ai4s-workspace-library .ai4s-zotero-item-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.55;font-size:13px}
+.ai4s-workspace-library .ai4s-zotero-item{padding:6px 10px;border-radius:8px}
 .ai4s-workspace-library .ai4s-zotero-item.is-selected,.ai4s-workspace-library .ai4s-zotero-set-row.is-selected{border-color:color-mix(in srgb,var(--ws-accent) 32%,transparent);background:var(--ws-accent-soft)}
 .ai4s-workspace-library .ai4s-zotero-collection-chevron,.ai4s-workspace-library .ai4s-zotero-doi,.ai4s-workspace-library .ai4s-zotero-link-button{color:var(--ws-accent)}
 .ai4s-workspace-library .ai4s-zotero-badge:not(.ai4s-zotero-badge-muted){background:var(--ws-accent-soft);color:var(--ws-accent)}
@@ -148,7 +147,7 @@ export const WORKSPACE_CSS = `
   .ai4s-zotero .ai4s-zotero-workspace{grid-template-columns:clamp(144px,34%,188px) minmax(0,1fr)}
   .ai4s-zotero .ai4s-zotero-collections{padding:10px 6px}
 }
-.ai4s-workspace-library .ai4s-zotero-item-meta,.ai4s-workspace-library .ai4s-zotero-detail-meta,.ai4s-workspace-library .ai4s-zotero-doi{font-size:12px;line-height:1.6}
+.ai4s-workspace-library .ai4s-zotero-detail-meta,.ai4s-workspace-library .ai4s-zotero-doi{font-size:12px;line-height:1.6}
 .ai4s-workspace-library .ai4s-zotero-list-toolbar,.ai4s-workspace-library .ai4s-zotero-section-title,.ai4s-workspace-library .ai4s-zotero-pagination,.ai4s-workspace-library .ai4s-zotero-pagination button{font-size:11px}
 .ai4s-workspace-library .ai4s-zotero-detail h2{font-size:18px;font-weight:550;line-height:1.5}
 .ai4s-workspace-library .ai4s-zotero-detail h3{font-size:12px}

@@ -4,6 +4,15 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-06
+
+### Changed
+- Show the Ai4 badge in the DSH sidebar instead of a search glyph, matching the Fulltext and PlotFig icons. The lettering is larger in the tile, and a faint edge keeps the dark tile visible in dark themes.
+- Compact library rows to two lines: the title with Reading/Read and PDF marks, then year, item type, publication and the full author list. Remove the column header and the separate tag and Unread labels, and move the reading-status filter into the library header row. About twice as many papers fit in the same height.
+
+### Validation and limits
+- Type-checking, the full build and 351 tests pass with the published-host compatibility root (2 skipped). Rows and the sidebar icon were checked in local previews with fictional data in light/dark themes at 440px and 1000px, with no horizontal overflow, then in the real Desktop with the packed build and the real Zotero library (2,182 papers).
+
 ## [0.8.0] - 2026-12-06
 
 This release adds the Zotero library workspace, research sets, reading status, local Zotero tools and the shared website login across Ai4Scholar, PlotFig and Fulltext.

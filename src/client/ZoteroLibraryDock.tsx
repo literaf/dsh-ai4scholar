@@ -47,10 +47,8 @@ export interface ZoteroLibraryCopy {
   allItems: string
   itemCount: string
   itemRange: string
-  itemTitle: string
-  itemYear: string
-  itemVenue: string
-  itemFile: string
+  /** Labels for Zotero item types, keyed by `itemType`; unknown types are omitted. */
+  itemTypes: Readonly<Record<string, string>>
   noItems: string
   noCollections: string
   loading: string
@@ -265,18 +263,23 @@ function readingLabel(copy: ZoteroLibraryCopy, state: ReadingState): string {
   return state === 'read' ? copy.readingDone : state === 'reading' ? copy.readingActive : copy.readingUnread
 }
 
+/** Two lines per paper: title with status/PDF marks, then year, type, venue and authors. */
 function ItemRow({ item, selected, onSelect, copy }: { item: ZoteroItemSummary; selected: boolean; onSelect(): void; copy: ZoteroLibraryCopy }) {
-  const authors = item.creators.slice(0, 2).join('; ') + (item.creators.length > 2 ? ' et al.' : '')
+  const reading = readingState(item.tags)
+  const type = copy.itemTypes[item.itemType]
   return <button type="button" className={`ai4s-zotero-item${selected ? ' is-selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} title={[item.title, metadata(item), item.tags.join(', ')].filter(Boolean).join('\n')}>
-    <span className="ai4s-zotero-item-icon"><LibraryControlIcon name="paper" /></span>
-    <span className="ai4s-zotero-item-content">
-      <span className="ai4s-zotero-item-title">{item.title}</span><span className="ai4s-reading-badge" data-reading={readingState(item.tags)}>{readingLabel(copy, readingState(item.tags))}</span>
-      <span className="ai4s-zotero-item-meta" title={item.creators.join('; ')}><span className="ai4s-zotero-mobile-meta">{[item.year, item.venue].filter(Boolean).map(value => `${value} · `).join('')}</span>{authors || '—'}</span>
-      {item.tags.length ? <span className="ai4s-zotero-item-badges">{item.tags.slice(0, 2).map(tag => <span key={tag} className="ai4s-zotero-badge ai4s-zotero-badge-muted">{tag}</span>)}</span> : null}
+    <span className="ai4s-zotero-item-line">
+      <span className="ai4s-zotero-item-title">{item.title}</span>
+      {/* Unread is the default for every untagged paper, so only Reading and Read are marked. */}
+      {reading === 'unread' ? null : <span className="ai4s-reading-badge" data-reading={reading}>{readingLabel(copy, reading)}</span>}
+      {item.hasPdf ? <span className="ai4s-zotero-badge ai4s-zotero-pdf-badge">PDF</span> : null}
     </span>
-    <span className="ai4s-zotero-item-year">{item.year || '—'}</span>
-    <span className="ai4s-zotero-item-venue" title={item.venue}>{item.venue || '—'}</span>
-    <span className="ai4s-zotero-item-file">{item.hasPdf ? <span className="ai4s-zotero-badge">PDF</span> : <span className="ai4s-zotero-no-file">—</span>}</span>
+    <span className="ai4s-zotero-item-meta">
+      {item.year ? <span className="ai4s-zotero-item-year">{item.year}</span> : null}
+      {type ? <span className="ai4s-zotero-item-type">{type}</span> : null}
+      {item.venue ? <span className="ai4s-zotero-item-venue">{item.venue}</span> : null}
+      <span className="ai4s-zotero-item-authors">{item.creators.join('; ') || '—'}</span>
+    </span>
   </button>
 }
 
@@ -561,11 +564,9 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
         <div className="ai4s-zotero-collection-footer">{creatingCollection ? <form className="ai4s-zotero-create-collection" onSubmit={createCollection}><input ref={collectionNameRef} value={collectionName} onChange={(event) => setCollectionName(event.target.value)} placeholder={copy.collectionNamePlaceholder} aria-label={copy.collectionNamePlaceholder} /><div><button type="button" onClick={() => setCreatingCollection(false)}>{copy.closePdf}</button><button type="submit" disabled={writeBusy || !collectionName.trim()}>{copy.createCollection}</button></div></form> : <button type="button" className="ai4s-zotero-new-collection" onClick={() => setCreatingCollection(true)}><LibraryControlIcon name="plus" />{copy.newCollection}</button>}</div>
       </aside>
       <main className="ai4s-zotero-list-pane" hidden={collectionDrawerOpen}>
-        <div className="ai4s-zotero-browse-head">{compact && !wide ? <button ref={collectionsButton} type="button" className="ai4s-zotero-collections-trigger" aria-label={copy.showCollections} title={copy.showCollections} aria-controls={collectionsId} aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(true)}><LibraryControlIcon name="panel" /><span>{copy.collections}</span></button> : null}<nav ref={breadcrumbRef} className="ai4s-zotero-breadcrumbs" aria-label={copy.collectionPath}><button type="button" aria-current={!state.collectionKey ? 'page' : undefined} onClick={() => selectCollection('')}><LibraryControlIcon name="library" /><span>{copy.myLibrary}</span></button>{path.map((collection, index) => <span className="ai4s-zotero-crumb" key={collection.key}><span aria-hidden="true">/</span><button type="button" title={collection.name} aria-current={index === path.length - 1 ? 'page' : undefined} onClick={() => selectCollection(collection.key)}>{collection.name}</button></span>)}</nav><span className="ai4s-zotero-total">{format(copy.itemCount, { count: state.total.toLocaleString() })}</span></div>
+        <div className="ai4s-zotero-browse-head">{compact && !wide ? <button ref={collectionsButton} type="button" className="ai4s-zotero-collections-trigger" aria-label={copy.showCollections} title={copy.showCollections} aria-controls={collectionsId} aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(true)}><LibraryControlIcon name="panel" /><span>{copy.collections}</span></button> : null}<nav ref={breadcrumbRef} className="ai4s-zotero-breadcrumbs" aria-label={copy.collectionPath}><button type="button" aria-current={!state.collectionKey ? 'page' : undefined} onClick={() => selectCollection('')}><LibraryControlIcon name="library" /><span>{copy.myLibrary}</span></button>{path.map((collection, index) => <span className="ai4s-zotero-crumb" key={collection.key}><span aria-hidden="true">/</span><button type="button" title={collection.name} aria-current={index === path.length - 1 ? 'page' : undefined} onClick={() => selectCollection(collection.key)}>{collection.name}</button></span>)}</nav><span className="ai4s-zotero-total">{format(copy.itemCount, { count: state.total.toLocaleString() })}</span><select className="ai4s-reading-filter" aria-label={copy.readingStatus} title={copy.readingStatus} value={state.readingFilter || 'all'} onChange={event => { void controller.filterReading(event.target.value as ReadingFilter) }}><option value="all">{copy.readingAll}</option>{READING_STATES.map(value => <option key={value} value={value}>{readingLabel(copy, value)}</option>)}</select></div>
         <form className="ai4s-zotero-search" onSubmit={(event) => { event.preventDefault(); submitSearch() }}><LibraryControlIcon name="search" /><input ref={searchRef} type="search" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={state.collectionKey ? format(copy.searchCollection, { name: path.at(-1)?.name ?? copy.collections }) : copy.search} aria-label={copy.search} />{draft || state.query ? <button type="button" className="ai4s-zotero-clear-search" aria-label={copy.clearSearch} title={copy.clearSearch} onClick={clearSearch}><LibraryControlIcon name="close" /></button> : null}<button type="submit" aria-label={copy.search} title={copy.search}><LibraryControlIcon name="enter" /></button></form>
         {state.query ? <div className="ai4s-zotero-search-summary" role="status"><span>{format(copy.searchResults, { query: state.query })}</span><button type="button" onClick={clearSearch}>{copy.clearSearch}</button></div> : null}
-        <label className="ai4s-reading-filter">{copy.readingStatus}<select aria-label={copy.readingStatus} value={state.readingFilter || 'all'} onChange={event => { void controller.filterReading(event.target.value as ReadingFilter) }}><option value="all">{copy.readingAll}</option>{READING_STATES.map(value => <option key={value} value={value}>{readingLabel(copy, value)}</option>)}</select></label>
-        <div className="ai4s-zotero-column-head" aria-hidden="true"><span /><span>{copy.itemTitle}</span><span className="ai4s-zotero-item-year">{copy.itemYear}</span><span className="ai4s-zotero-item-venue">{copy.itemVenue}</span><span>{copy.itemFile}</span></div>
         {state.error && state.connection.connected ? <p className="ai4s-zotero-inline-error" role="alert">{state.error}</p> : null}
         <div ref={listRef} className="ai4s-zotero-items" aria-busy={state.itemsLoading}>{state.items.length ? state.items.map((item) => <ItemRow copy={copy} key={item.key} item={item} selected={state.selectedKey === item.key} onSelect={() => { void controller.selectItem(item.key, true) }} />) : <div className="ai4s-zotero-empty">{state.itemsLoading || state.status === 'loading' ? copy.loading : copy.noItems}</div>}</div>
         <footer className="ai4s-zotero-pagination"><span className="ai4s-zotero-range" role="status">{state.itemsLoading ? copy.loading : format(copy.itemRange, { start: state.items.length ? state.offset + 1 : 0, end: state.offset + state.items.length, total: state.total.toLocaleString() })}</span><div><button type="button" disabled={!canPrevious} onClick={() => { void controller.previous() }}>‹ {copy.previous}</button><span>{format(copy.page, { count: page })}</span><button type="button" disabled={!canNext} onClick={() => { void controller.next() }}>{copy.next} ›</button></div></footer>

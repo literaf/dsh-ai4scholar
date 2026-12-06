@@ -29,6 +29,7 @@ import type { ResearchWorkspace, WorkspaceTab } from './ResearchWorkspace.js'
 import type { AssistantOutcome } from './assistant-handoff.js'
 import { PaperLibraryActions } from './PaperLibraryActions.js'
 import { ReadingThemePicker, useReadingTheme } from './ReadingThemePicker.js'
+import { Ai4ScholarLogo } from './Brand.js'
 
 export interface WorkbenchFace extends Ai4ScholarCardFace {
   hooks: Ai4ScholarCardFace['hooks'] & { workbench: CardStore<WorkbenchState> }
@@ -170,6 +171,22 @@ const contentLabel = (item: WorkbenchItem): Ai4ScholarLocaleKey =>
       ? 'wbSummary'
       : 'wbAbstract'
 
+/** Common Zotero item types shown in library rows; other types show no label. */
+const ZOTERO_ITEM_TYPES = {
+  journalArticle: 'wbZoteroTypeJournalArticle',
+  book: 'wbZoteroTypeBook',
+  bookSection: 'wbZoteroTypeBookSection',
+  conferencePaper: 'wbZoteroTypeConferencePaper',
+  thesis: 'wbZoteroTypeThesis',
+  preprint: 'wbZoteroTypePreprint',
+  report: 'wbZoteroTypeReport',
+  document: 'wbZoteroTypeDocument',
+  webpage: 'wbZoteroTypeWebpage',
+  manuscript: 'wbZoteroTypeManuscript',
+  dataset: 'wbZoteroTypeDataset',
+  patent: 'wbZoteroTypePatent',
+} as const satisfies Record<string, Ai4ScholarLocaleKey>
+
 function assistantCopy(t: Translate): AssistantCopy {
   return {
     title: t('wbAssistant'),
@@ -209,10 +226,7 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     browseLibrary: t('wbZoteroBrowseLibrary'),
     collectionPath: t('wbZoteroCollectionPath'),
     itemRange: t('wbZoteroItemRange'),
-    itemTitle: t('wbZoteroItemTitle'),
-    itemYear: t('wbZoteroItemYear'),
-    itemVenue: t('wbZoteroItemVenue'),
-    itemFile: t('wbZoteroItemFile'),
+    itemTypes: Object.fromEntries(Object.entries(ZOTERO_ITEM_TYPES).map(([type, key]) => [type, t(key)])),
     collections: t('wbZoteroCollections'),
     expandCollection: t('wbZoteroExpandCollection'),
     collapseCollection: t('wbZoteroCollapseCollection'),
@@ -1308,7 +1322,7 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
   slots.inject('sidebar.panellist', () =>
     slots.register(
       { name: 'sidebar.panellist', id: WORKBENCH_ID, order: 65, label: () => 'Ai4Scholar' },
-      ({ size }) => <Icon name="search" size={size ?? 20} />,
+      ({ size }) => <Ai4ScholarLogo size={size ?? 20} />,
     ),
   )
 
