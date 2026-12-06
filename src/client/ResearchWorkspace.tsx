@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ZoteroLibraryController } from './zotero-controller.js'
 import type { ResearchSetController } from './research-sets.js'
+import { researchSetName } from './research-evidence-view.js'
 import type { WorkbenchState } from './workbench-controller.js'
 import type { WorkbenchItem, WorkbenchSource } from '../shared/workbench.js'
 import { AssistantDock } from './AssistantDock.js'
@@ -73,7 +74,7 @@ export function ResearchOverview({ workspace, history, t, sourceLabel, onSearch,
         <header><HomeIcon kind="sets" /><h3>{t('wbZoteroSetsTab')}</h3><button type="button" onClick={() => onNavigate('sets')} aria-label={t('wbZoteroSetsTab')} title={t('wbZoteroSetsTab')}><ForwardIcon /></button></header>
         {sets.length ? <ul>{sets.slice(0, 3).map(set => <li key={set.id}>
           <button type="button" onClick={() => { workspace.researchSets.select(set.id); onNavigate('sets') }}>
-            <FolderMark /><span className="ai4s-home-item-copy"><strong>{set.name}</strong><span className="ai4s-home-item-meta">{t('wbZoteroEvidence', { count: set.evidence.length })}</span></span><ForwardIcon />
+            <FolderMark /><span className="ai4s-home-item-copy"><strong>{researchSetName(set, t('wbZoteroDefaultSet'))}</strong><span className="ai4s-home-item-meta">{t('wbZoteroEvidence', { count: set.evidence.length })}</span></span><ForwardIcon />
           </button>
         </li>)}</ul>
           : <div className="ai4s-home-empty ai4s-sets-empty"><FolderMark /><div><p>{t('wsSetsEmpty')}</p><button type="button" onClick={() => onNavigate('sets')}>{t('wbZoteroCreateSet')} <ForwardIcon /></button></div></div>}
@@ -104,7 +105,7 @@ export function ResearchAssistant({ workspace, copy, tab, paper, query, t, onSen
   const research = useSyncExternalStore(workspace.researchSets.store.subscribe, workspace.researchSets.store.getSnapshot)
   const set = research.sets.find(item => item.id === research.activeSetId)
   const localPaper = library.detail?.key === library.selectedKey && !library.detailLoading ? library.detail : undefined
-  const context = tab === 'sets' ? set?.name : tab === 'library' ? localPaper?.title : paper?.title ?? query
+  const context = tab === 'sets' ? (set ? researchSetName(set, t('wbZoteroDefaultSet')) : undefined) : tab === 'library' ? localPaper?.title : paper?.title ?? query
   const send = (text: string) => {
     let evidence = ''
     if (tab === 'sets' && set?.evidence.length) evidence = workspace.researchSets.prompt()

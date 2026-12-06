@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-credentials'
 import { Ai4ScholarClient } from './api-client.js'
 import { buildGuidance } from './prompt.js'
-import { CreditLedger, makeCreditsFolder, makeCredentialResolvers } from './runtime.js'
+import { CreditLedger, isLoginExpired, LoginExpiredError, makeCreditsFolder, makeCredentialResolvers } from './runtime.js'
 import { AccountAuth, installAccount } from './account-auth.js'
 import { applyKeyRevealRoute } from './key-reveal.js'
 import { applyWorkbenchRoute } from './workbench.js'
@@ -279,7 +279,14 @@ export function apply(ctx: Context, config: Config): void {
   let account: AccountAuth | undefined
   try { account = installAccount(ctx, baseUrl) } catch { /* Custom non-HTTPS API deployments keep manual-key support. */ }
   const legacyCredentials = makeCredentialResolvers(ctx, resolved.apiKeyEnv)
-  const accessToken = async (): Promise<string | undefined> => await account?.accessToken() ?? await legacyCredentials.apiKey()
+  const accessToken = async (): Promise<string | undefined> => {
+    try {
+      return await account?.accessToken() ?? await legacyCredentials.apiKey()
+    } catch (error) {
+      // Replace the bare code with a message the model and workbench can show.
+      throw isLoginExpired(error) ? new LoginExpiredError() : error
+    }
+  }
   const runtime: Runtime = {
     enabledTools,
     client,

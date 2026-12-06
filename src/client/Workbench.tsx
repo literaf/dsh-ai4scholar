@@ -14,12 +14,13 @@ import type { SearchDraft, WorkbenchState } from './workbench-controller.js'
 import { hasDateSort, hasYearFilter, isCategorySource, isPreprint, WORKBENCH_ID } from '../shared/workbench.js'
 import type { WorkbenchItem, WorkbenchSource } from '../shared/workbench.js'
 import { installWorkbenchStyles } from './workbench-styles.js'
-import { AssistantDock } from './AssistantDock.js'
 import { promptConversation } from './assistant-handoff.js'
 import type { AssistantCopy } from './AssistantDock.js'
 import { SessionPanelNavigation, showZoteroLibrary, workbenchSession, type ZoteroSidebar } from './zotero-handoff.js'
 import { ZoteroLibraryDock } from './ZoteroLibraryDock.js'
 import type { ZoteroLibraryCopy } from './ZoteroLibraryDock.js'
+import { ZoteroWriteSetting } from './ZoteroWriteSetting.js'
+import { openZoteroPdf } from './zotero-reader.js'
 import { ZoteroLibraryController } from './zotero-controller.js'
 import { ResearchSetController } from './research-sets.js'
 import { ZOTERO_TAB_ID, ZOTERO_TAB_KIND } from '../shared/zotero.js'
@@ -40,8 +41,8 @@ export interface WorkbenchFace extends Ai4ScholarCardFace {
   nextPage(): void
   selectPaper(index: number): void
   openPluginManager(): boolean
-  openAssistant?(): boolean
   openZotero?(): boolean
+  openZoteroPdf?(key: string, signal: AbortSignal): Promise<boolean>
   researchWorkspace?(): ResearchWorkspace
   prepareResearchDraft?(text: string): Promise<AssistantOutcome>
 }
@@ -169,9 +170,6 @@ const contentLabel = (item: WorkbenchItem): Ai4ScholarLocaleKey =>
       ? 'wbSummary'
       : 'wbAbstract'
 
-const ASSISTANT_TAB_ID = 'dsh-ai4scholar-assistant'
-const ASSISTANT_TAB_KIND = 'ai4scholar-assistant'
-
 function assistantCopy(t: Translate): AssistantCopy {
   return {
     title: t('wbAssistant'),
@@ -220,6 +218,7 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     collapseCollection: t('wbZoteroCollapseCollection'),
     details: t('wbDetails'),
     closeDetails: t('wbCloseDetails'),
+    readingStatus: t('wbReadingStatus'), readingAll: t('wbReadingAll'), readingUnread: t('wbReadingUnread'), readingActive: t('wbReadingActive'), readingDone: t('wbReadingDone'), readingConfirm: t('wbReadingConfirm'), readingSaved: t('wbReadingSaved'),
     myLibrary: t('wbZoteroMyLibrary'),
     allItems: t('wbZoteroAllItems'),
     itemCount: t('wbZoteroItemCount'),
@@ -233,6 +232,15 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     abstract: t('wbZoteroAbstract'),
     attachments: t('wbZoteroAttachments'),
     readPdf: t('wbZoteroReadPdf'),
+    openPdfTab: t('wbZoteroOpenPdfTab'),
+    openingPdf: t('wbZoteroOpeningPdf'),
+    expand: t('wbZoteroExpand'),
+    collapse: t('wbZoteroCollapse'),
+    edit: t('wbZoteroEdit'),
+    information: t('wbZoteroInformation'),
+    source: t('wbZoteroSource'),
+    link: t('wbZoteroLink'),
+    none: t('wbZoteroNone'),
     closePdf: t('wbClose'),
     notes: t('wbZoteroNotes'),
     previous: t('wbZoteroPrevious'),
@@ -241,13 +249,16 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     libraryTab: t('wbZoteroLibraryTab'),
     readerTab: t('wbZoteroReaderTab'),
     setsTab: t('wbZoteroSetsTab'),
-    authorize: t('wbZoteroAuthorize'),
-    authorized: t('wbZoteroAuthorized'),
     authorizeHint: t('wbZoteroAuthorizeHint'),
+    writeDenied: t('wbZoteroWriteDenied'),
     addEvidence: t('wbZoteroAddEvidence'),
     evidenceAdded: t('wbZoteroEvidenceAdded'),
     sendEvidence: t('wbZoteroSendEvidence'),
     sentEvidence: t('wbZoteroSentEvidence'),
+    askPaper: t('wbZoteroAskPaper'),
+    paperQuestions: [t('wbZoteroAskFindings'), t('wbZoteroAskLimits'), t('wbZoteroAskRelated')],
+    askPrompt: t('wbZoteroAskPrompt'),
+    askSent: t('wbZoteroAskSent'),
     tags: t('wbZoteroTags'),
     saveTags: t('wbZoteroSaveTags'),
     tagsPlaceholder: t('wbZoteroTagsPlaceholder'),
@@ -265,6 +276,11 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     noFullText: t('wbZoteroNoFullText'),
     addAnnotation: t('wbZoteroAddAnnotation'),
     addFullText: t('wbZoteroAddFullText'),
+    defaultSet: t('wbZoteroDefaultSet'),
+    setHint: t('wbZoteroSetHint'),
+    cancel: t('wbCancel'),
+    expandEvidence: t('wbZoteroExpandEvidence'),
+    evidenceKinds: { item: t('wbZoteroEvidencePaper'), annotation: t('wbZoteroEvidenceAnnotation'), note: t('wbZoteroEvidenceNote'), fulltext: t('wbZoteroEvidenceFulltext') },
     newSet: t('wbZoteroNewSet'),
     setNamePlaceholder: t('wbZoteroSetNamePlaceholder'),
     createSet: t('wbZoteroCreateSet'),
@@ -281,15 +297,6 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     assignCollections: t('wbZoteroAssignCollections'),
     saveCollections: t('wbZoteroSaveCollections'),
   }
-}
-
-interface AssistantSidebar extends ZoteroSidebar {}
-
-function showAssistant(right: AssistantSidebar | undefined, sessionId: string): boolean {
-  if (right?.mounted?.getSnapshot() !== sessionId) return false
-  right.openTab(ASSISTANT_TAB_KIND)
-  if (!right.isExpanded()) right.toggleExpanded()
-  return true
 }
 
 function Detail({ item, query, t, onClose, children }: { item: WorkbenchItem; query: string; t: Translate; onClose(): void; children?: ReactNode }) {
@@ -721,9 +728,9 @@ export function Ai4ScholarWorkbench(props: Props) {
         </nav>
         <div className="ai4s-wb-header-actions">
           <ReadingThemePicker t={t} theme={readingTheme} onChange={setReadingTheme} onOpen={() => setPopover(undefined)} />
-          <button type="button" ref={assistantButton} className="ai4s-wb-button ai4s-wb-assistant-trigger" aria-controls={`${id}-assistant`} aria-expanded={!!workspace && assistantVisible} onClick={() => { if (workspace) setAssistantOpen(open => !open); else setNavigationUnavailable(!props.openAssistant?.()) }}>
+          {workspace ? <button type="button" ref={assistantButton} className="ai4s-wb-button ai4s-wb-assistant-trigger" aria-controls={`${id}-assistant`} aria-expanded={assistantVisible} onClick={() => setAssistantOpen(open => !open)}>
             <Icon name="assistant" size={16} />{t('wbAssistant')}
-          </button>
+          </button> : null}
           <button type="button" className="ai4s-wb-icon-button" title={t('wbSettings')} aria-label={t(settings ? 'wbBack' : 'wbSettings')} onClick={() => settings ? closeSettings() : showSettings()}><Icon name={settings ? 'back' : 'settings'} size={18} /></button>
         </div>
       </header>
@@ -734,10 +741,12 @@ export function Ai4ScholarWorkbench(props: Props) {
         <div className="ai4s-wb-settings">
           <div className="ai4s-settings-toolbar"><h1>{t('wbSettings')}</h1><UpdateCheck t={t} openPluginManager={props.openPluginManager} /></div>
           <Ai4ScholarPluginConfig {...props} view="page" />
+          {workspace ? <ZoteroWriteSetting t={t} library={workspace.library} /> : null}
         </div>
       ) : tab !== 'discover' && workspace ? (
         <section className="ai4s-workspace-library" aria-label={t(tab === 'sets' ? 'wbZoteroSetsTab' : 'wsLibrary')}>
           <ZoteroLibraryDock copy={zoteroCopy(t)} controller={workspace.library} researchSets={workspace.researchSets}
+            onOpenPdf={props.openZoteroPdf}
             view={tab === 'sets' ? 'sets' : libraryView} showNavigation={false}
             onViewChange={view => { if (view === 'sets') setTab('sets'); else { setTab('library'); setLibraryView(view) } }}
             onSendToAssistant={sendEvidence} />
@@ -942,7 +951,12 @@ export function Ai4ScholarWorkbench(props: Props) {
           ) : null}
           {state.error ? (
             <div className="ai4s-wb-status ai4s-wb-error" role="alert">
-              <span>{state.errorCode === 'UNAVAILABLE' ? t('wbUnavailable') : state.error}</span>
+              <span>{state.errorCode === 'UNAVAILABLE' ? t('wbUnavailable') : state.errorCode === 'LOGIN_EXPIRED' ? t('wbLoginExpired') : state.error}</span>
+              {state.errorCode === 'LOGIN_EXPIRED' ? (
+                <button type="button" className="ai4s-wb-button" onClick={showSettings}>
+                  {t('wbConfigure')}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="ai4s-wb-button"
@@ -1190,22 +1204,14 @@ export function Ai4ScholarWorkbench(props: Props) {
   )
 }
 
-export function Ai4ScholarLibraryPanel({ t, workspace, onSend }: PropsLocale<'ai4scholar'> & {
+export function Ai4ScholarLibraryPanel({ t, workspace, onSend, onOpenPdf }: PropsLocale<'ai4scholar'> & {
   workspace: ResearchWorkspace; onSend(text: string): Promise<AssistantOutcome>;
+  onOpenPdf?(key: string, signal: AbortSignal): Promise<boolean>;
 }) {
   const [theme] = useReadingTheme()
   return <div className="ai4s-wb ai4s-conversation-panel ai4s-wb-zotero-host" data-reading-theme={theme}>
     <ZoteroLibraryDock layout="conversation" copy={zoteroCopy(t)} controller={workspace.library}
-      researchSets={workspace.researchSets} onSendToAssistant={onSend} />
-  </div>
-}
-
-export function Ai4ScholarAssistantPanel({ t, contextValue, onSend }: PropsLocale<'ai4scholar'> & {
-  contextValue: string; onSend(text: string): Promise<AssistantOutcome>;
-}) {
-  const [theme] = useReadingTheme()
-  return <div className="ai4s-wb ai4s-conversation-panel ai4s-wb-assistant-host" data-reading-theme={theme}>
-    <AssistantDock copy={assistantCopy(t)} contextValue={contextValue} onSend={onSend} />
+      researchSets={workspace.researchSets} onSendToAssistant={onSend} onOpenPdf={onOpenPdf} />
   </div>
 }
 
@@ -1289,14 +1295,11 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
         if (!opened) { clearTimeout(timer); resolve('unavailable') }
       })
     },
-    openAssistant: () => {
-      const sessionId = workbenchSession(ctx)
-      return !!sessionId && navigation.open(sessionId, showAssistant)
-    },
     openZotero: () => {
       const sessionId = workbenchSession(ctx)
       return !!sessionId && navigation.open(sessionId, showZoteroLibrary)
     },
+    openZoteroPdf: (key, signal) => openZoteroPdf(ctx, navigation, workbenchSession(ctx), key, signal),
   }
   const slots = ctx.slots as unknown as WorkbenchSlots
   slots.inject('main', () =>
@@ -1309,34 +1312,26 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
     ),
   )
 
-  // The assistant is a separate right-side surface so search results and the
-  // native conversation can stay visible together. It only prepares a draft;
-  // the host remains responsible for model selection, sending and receipts.
+  // Inside a conversation only the literature panel is offered: the native
+  // composer already takes questions, so the panel hands paper context to it.
+  // The host remains responsible for model selection, sending and receipts.
   const inject = (ctx as unknown as { inject?: (names: string[], callback: (child: ClientContext) => void) => unknown }).inject
   if (typeof inject !== 'function') return
   inject.call(ctx, ['sidebarRightTabs', 'sidebarRight'], child => {
     const tabs = child.get('sidebarRightTabs' as never) as unknown as {
       register(definition: { id: string; kind: string; keepMounted?: boolean; priority?: 'extension'; title(address: string): string; guide?: Array<{ id: string; order: number; title(): string; description?(): string; icon?: ComponentType<object> }> }): () => void
     }
-    child.effect(() => tabs.register({ id: ASSISTANT_TAB_ID, kind: ASSISTANT_TAB_KIND, keepMounted: true, priority: 'extension', title: () => 'AI4Scholar 助手',
-      guide: [{ id: 'assistant', order: 55, title: () => 'AI4Scholar 助手', description: () => '把检索结果带回当前对话继续分析' }] }), 'ai4scholar: assistant tab type')
     child.effect(() => tabs.register({ id: ZOTERO_TAB_ID, kind: ZOTERO_TAB_KIND, keepMounted: true, priority: 'extension', title: () => 'AI4Scholar 文献',
       guide: [{ id: 'zotero', order: 56, title: () => 'AI4Scholar 文献', description: () => '浏览本机 Zotero 文库并回到当前对话' }] }), 'ai4scholar: Zotero tab type')
-    const Body = ({ sessionId }: { sessionId: string }) => {
-      const t = ctx.locale.bind(NS) as unknown as Translate
-      const list = (ctx.get('sessions') as unknown as { list?: { getSnapshot(): { byId?: Record<string, { displayTitle?: string }> } } } | undefined)?.list?.getSnapshot()
-      const title = list?.byId?.[sessionId]?.displayTitle ?? t('wbAssistantContext')
-      return <Ai4ScholarAssistantPanel t={t} contextValue={title} onSend={(text) => promptConversation(ctx, sessionId, text)} />
-    }
     const assistantSlots = ctx.slots as unknown as {
       inject(name: string, callback: () => () => void): () => void
       register(options: { name: string; key?: string; id?: string; order?: number }, component: ComponentType<any>): () => void
     }
-    assistantSlots.inject('sidebar.right.pane.tab', () => assistantSlots.register({ name: 'sidebar.right.pane.tab', key: ASSISTANT_TAB_ID }, Body))
     const ZoteroBody = ({ sessionId }: { sessionId: string }) => {
       const t = ctx.locale.bind(NS) as unknown as Translate
       return <Ai4ScholarLibraryPanel t={t}
         workspace={{ library: zoteroControllerFor(sessionId), researchSets: researchSetControllerFor(sessionId) }}
+        onOpenPdf={(key, signal) => openZoteroPdf(ctx, navigation, sessionId, key, signal)}
         onSend={(text) => promptConversation(ctx, sessionId, text)} />
     }
     assistantSlots.inject('sidebar.right.pane.tab', () => assistantSlots.register({ name: 'sidebar.right.pane.tab', key: ZOTERO_TAB_ID }, ZoteroBody))
@@ -1354,24 +1349,6 @@ export function applyWorkbench(ctx: ClientContext, settings: Ai4ScholarCardFace)
         <Icon name="literature" size={16} />
       </button>
     }
-    const OpenAssistant = ({ sessionId }: { sessionId: string }) => {
-      const t = ctx.locale.bind(NS) as unknown as Translate
-      const right = child.get('sidebarRight' as never) as unknown as AssistantSidebar | undefined
-      return <button
-        type="button"
-        className="ai4s-conversation-assistant-button"
-        title={t('wbAssistant')}
-        aria-label={t('wbAssistant')}
-        onClick={() => { showAssistant(right, sessionId) }}
-      >
-        <Icon name="assistant" size={16} />
-      </button>
-    }
-    assistantSlots.inject('conversation.session.header.actions', () => assistantSlots.register({
-      name: 'conversation.session.header.actions',
-      id: 'ai4scholar-assistant',
-      order: 57,
-    }, OpenAssistant))
     assistantSlots.inject('conversation.session.header.actions', () => assistantSlots.register({
       name: 'conversation.session.header.actions',
       id: 'ai4scholar-literature',

@@ -4,13 +4,17 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { apply, Config } from '../src/index.js'
 import { applyWorkbenchRoute, parseWorkbenchRequest, workbenchResult } from '../src/workbench.js'
+import { isLoginExpired, LoginExpiredError } from '../src/runtime.js'
 import type { Runtime } from '../src/runtime.js'
-import { WORKBENCH_ROUTE } from '../src/shared/workbench.js'
+import { SEARCH_TOOLS, WORKBENCH_ROUTE } from '../src/shared/workbench.js'
 import { fakeContext, stubFetch } from './helpers.js'
 import { S2_SEARCH_RESPONSE } from './fixtures.js'
 
 type Route = { path: string; fetch(request: Request): Promise<Response> }
 function mount() {
+  return setup().route
+}
+function setup() {
   const routes: Route[] = []
   const fake = fakeContext({ apiKey: 'workbench-test-key' })
   const original = fake.ctx.get.bind(fake.ctx)
@@ -29,7 +33,7 @@ function mount() {
     fake.ctx,
     new Config({ maxRetries: 1, searchSources: ['pubmed'], resultsPerSource: { pubmed: 25 }, googleScholar: false }),
   )
-  return routes.find((r) => r.path === WORKBENCH_ROUTE)!
+  return { route: routes.find((r) => r.path === WORKBENCH_ROUTE)!, ctx: fake.ctx }
 }
 const request = (body: unknown) =>
   new Request(`http://localhost${WORKBENCH_ROUTE}`, {
@@ -93,6 +97,19 @@ describe('workbench host bridge', () => {
     } finally {
       fetch.restore()
     }
+  })
+
+  it('reports an expired login as LOGIN_EXPIRED with a readable message', async () => {
+    const { route, ctx } = setup()
+    const tool = ctx.tools.get(SEARCH_TOOLS['semantic-scholar']) as unknown as { execute(): Promise<unknown> }
+    tool.execute = async () => { throw new LoginExpiredError() }
+    const response = await route.fetch(request({ source: 'semantic-scholar', query: 'attention', limit: 2 }))
+    const body = await response.json()
+    expect(body).toMatchObject({ ok: false, code: 'LOGIN_EXPIRED' })
+    expect(body.error).toContain('重新登录')
+    // The account module throws a bare code; both forms are recognised.
+    expect(isLoginExpired(Object.assign(new Error('LOGIN_EXPIRED'), { code: 'LOGIN_EXPIRED' }))).toBe(true)
+    expect(isLoginExpired(new Error('LOGIN_EXPIRED'))).toBe(false)
   })
 
   it('keeps snippets and patents distinct and strips unsafe result links', () => {

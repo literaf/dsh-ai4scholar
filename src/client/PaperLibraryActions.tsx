@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { WorkbenchItem } from '../shared/workbench.js'
 import type { Ai4ScholarLocaleKey } from './locales.js'
 import type { ResearchWorkspace } from './ResearchWorkspace.js'
+import { researchSetName } from './research-evidence-view.js'
 
 export function PaperLibraryActions({ paper, workspace, t, onOpen }: {
   paper: WorkbenchItem
@@ -72,7 +73,7 @@ export function PaperLibraryActions({ paper, workspace, t, onOpen }: {
         </div>
         <button type="button" className="ai4s-wb-button ai4s-wb-primary ai4s-paper-save" disabled={checking || busy || !!error} onClick={() => { void save() }}>{t(busy ? 'wbSavingPaper' : checking ? 'wbCheckingLibrary' : library.connection.writeAuthorized ? 'wbSaveToZotero' : 'wbAuthorizeSave')}</button>
       </>}
-      <button type="button" className="ai4s-wb-button ai4s-paper-evidence" disabled={!activeSet || added} onClick={addEvidence} title={activeSet?.name}>{t(added ? 'wbAddedToSet' : 'wbZoteroAddEvidence')}</button>
+      <button type="button" className="ai4s-wb-button ai4s-paper-evidence" disabled={!activeSet || added} onClick={addEvidence} title={activeSet ? researchSetName(activeSet, t('wbZoteroDefaultSet')) : undefined}>{t(added ? 'wbAddedToSet' : 'wbZoteroAddEvidence')}</button>
     </div>
     {error ? <div className="ai4s-paper-library-error" role="alert"><span>{error}</span><button type="button" className="ai4s-wb-button" disabled={busy} onClick={() => setAttempt(value => value + 1)}>{t('wbRetry')}</button></div> : null}
   </section>

@@ -1,3 +1,4 @@
+import { readingState, READING_STATES } from './shared/zotero-reading.js'
 /** Shared local-library reads and transport for the workbench and Agent tools. */
 import type {
   ZoteroAttachment,
@@ -300,10 +301,34 @@ export async function listItems(base: URL, params: URLSearchParams, signal: Abor
     sort: 'dateModified',
     direction: 'desc',
   })
+  const reading = params.get('reading') || 'all'
+  if (reading !== 'all' && !READING_STATES.some(value => value === reading)) throw new InputError('Invalid reading status')
   const search = params.get('q')?.trim()
   if (search) {
     query.set('q', search)
     query.set('qmode', 'titleCreatorYear')
+  }
+  if (reading !== 'all') {
+    // Local API tag exclusions can broaden /top to attachments and notes.
+    // Scan the actual scoped top-level feed before filtering and pagination.
+    const matches: ZoteroItemSummary[] = []
+    let start = 0
+    while (true) {
+      signal.throwIfAborted()
+      query.set('limit', '100'); query.set('start', String(start))
+      const { body, total } = await requestJson<RawItem[]>(base, path, query, signal)
+      if (!Array.isArray(body)) throw new Error('Zotero returned invalid items')
+      for (const raw of body) {
+        if (!raw.key || ['annotation', 'attachment', 'note'].includes(raw.data?.itemType ?? '')) continue
+        const item = summaryOf(raw)
+        if (readingState(item.tags) === reading) matches.push(item)
+      }
+      start += body.length
+      if (!body.length || start >= total) break
+    }
+    const offset = Number.parseInt(params.get('offset') ?? '0', 10)
+    const limit = Number.parseInt(params.get('limit') ?? '40', 10)
+    return { items: matches.slice(offset, offset + limit), total: matches.length, offset, limit }
   }
   const { body, total } = await requestJson<RawItem[]>(base, path, query, signal)
   if (!Array.isArray(body)) throw new Error('Zotero returned invalid items')

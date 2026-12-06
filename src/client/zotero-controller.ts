@@ -1,3 +1,4 @@
+import { withReadingState, type ReadingFilter, type ReadingState } from '../shared/zotero-reading.js'
 import type { WorkbenchItem } from '../shared/workbench.js'
 import type { ZoteroPaperMatch, ZoteroSaveResult } from '../shared/zotero.js'
 import { createCardStore } from './controller.js'
@@ -18,6 +19,7 @@ export interface ZoteroLibraryState {
   items: ZoteroItemSummary[]
   total: number
   query: string
+  readingFilter?: ReadingFilter
   collectionKey: string
   offset: number
   limit: number
@@ -48,6 +50,10 @@ export const fetchZoteroRoute: Fetcher = async <T>(action: string, query: Record
   return payload.value
 }
 
+export class ZoteroRouteError extends Error {
+  constructor(message: string, readonly code?: string) { super(message) }
+}
+
 export async function mutateZoteroRoute<T>(
   method: 'POST' | 'PATCH' | 'DELETE',
   action: string,
@@ -63,7 +69,7 @@ export async function mutateZoteroRoute<T>(
     ...(signal === undefined ? {} : { signal }),
   })
   const payload = await response.json().catch(() => null) as ZoteroResponse<T> | null
-  if (!payload || !payload.ok) throw new Error(payload && !payload.ok ? payload.error : `Zotero write unavailable (HTTP ${response.status})`)
+  if (!payload || !payload.ok) throw payload && !payload.ok ? new ZoteroRouteError(payload.error, payload.code) : new ZoteroRouteError(`Zotero write unavailable (HTTP ${response.status})`)
   return payload.value
 }
 
@@ -148,6 +154,12 @@ export class ZoteroLibraryController {
     await this.reloadItems()
   }
 
+  async filterReading(readingFilter: ReadingFilter): Promise<void> {
+    this.clearSelection()
+    this.patch({ readingFilter, offset: 0 })
+    await this.reloadItems()
+  }
+
   async search(query: string): Promise<void> {
     this.clearSelection()
     this.patch({ query, offset: 0 })
@@ -211,9 +223,26 @@ export class ZoteroLibraryController {
     return result
   }
 
+  /** Clear the remembered "Always Allow" key; the next write asks Zotero again. */
+  async forgetAuthorization(): Promise<void> {
+    await mutateZoteroRoute('POST', 'forget-authorization', {})
+    this.patch({ connection: { ...this.state.connection, writeAuthorized: false, writeRemembered: false } })
+  }
+
   private async write<T = unknown>(method: 'POST' | 'PATCH' | 'DELETE', action: string, body: Record<string, unknown>): Promise<T> {
     try {
-      return await mutateZoteroRoute<T>(method, action, body)
+      // Ask Zotero only when a write actually needs it.
+      const fresh = !this.state.connection.writeAuthorized
+      if (fresh) await this.authorize()
+      try {
+        return await mutateZoteroRoute<T>(method, action, body)
+      } catch (error) {
+        // An unauthorized write was rejected before reaching the library, so
+        // one retry after a new grant cannot duplicate it.
+        if (fresh || !(error instanceof ZoteroRouteError) || error.code !== 'ZOTERO_WRITE_UNAUTHORIZED') throw error
+        await this.authorize()
+        return await mutateZoteroRoute<T>(method, action, body)
+      }
     } finally {
       // A one-time grant is consumed on both success and a rejected write.
       try {
@@ -255,8 +284,15 @@ export class ZoteroLibraryController {
     await this.selectItem(parentItem)
   }
 
+  async setReadingState(key: string, version: number, tags: string[], reading: ReadingState): Promise<void> {
+    await this.updateTags(key, version, withReadingState(tags, reading))
+  }
+
   async updateTags(key: string, version: number, tags: string[]): Promise<void> {
     await this.write('PATCH', 'update-tags', { key, version, tags })
+    const { signal, generation } = this.begin()
+    await this.loadItems(signal, generation)
+    // Keep the edited paper open even if its new status is outside the filter.
     await this.selectItem(key)
   }
 
@@ -289,6 +325,7 @@ export class ZoteroLibraryController {
       const result = await this.fetcher<ZoteroItemsResult>('items', {
         collection: this.state.collectionKey || undefined,
         q: this.state.query.trim() || undefined,
+        reading: this.state.readingFilter === 'all' ? undefined : this.state.readingFilter,
         offset: this.state.offset,
         limit: this.state.limit,
       }, signal)

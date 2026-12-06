@@ -1,5 +1,6 @@
 /** Authenticated, owner-only bridge to the plugin's existing search tools. */
 import type { Context } from '@deepseek-ai/cordis'
+import { isLoginExpired } from './runtime.js'
 import type { Runtime } from './runtime.js'
 import { compact, isRecord, str } from './paper.js'
 import { PLATFORM_CAP } from './shared/search-settings.js'
@@ -283,7 +284,7 @@ export function applyWorkbenchRoute(ctx: Context, runtime: Runtime, defaultSourc
           return answer(
             {
               ok: false,
-              code: request.signal.aborted ? 'ABORTED' : 'SEARCH_FAILED',
+              code: request.signal.aborted ? 'ABORTED' : isLoginExpired(error) ? 'LOGIN_EXPIRED' : 'SEARCH_FAILED',
               error: error instanceof Error ? error.message : 'Search failed',
             },
             502,

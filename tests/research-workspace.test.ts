@@ -43,7 +43,7 @@ async function fixture(collections: ZoteroCollection[] = [], itemTotal = 1) {
     attachWorkbench: vi.fn(), refresh: vi.fn(), searchWorkbench: vi.fn(), cancelWorkbench: vi.fn(),
     editWorkbench: patch => controller.edit(patch), chooseSource: source => controller.choose(source),
     previousPage: vi.fn(), nextPage: vi.fn(), selectPaper: vi.fn(), openPluginManager: () => false,
-    openZotero: vi.fn(() => true), openAssistant: vi.fn(() => true),
+    openZotero: vi.fn(() => true),
     researchWorkspace: () => workspace, prepareResearchDraft: vi.fn(async () => 'filled' as const),
     edit: vi.fn(), save: vi.fn(), remove: vi.fn(), testKey: vi.fn(), attachSearch: vi.fn(),
     toggleSource: vi.fn(), editCount: vi.fn(), editSearch: vi.fn(), saveSearch: vi.fn(), resetSearch: vi.fn(), discardSearch: vi.fn(),
@@ -341,6 +341,49 @@ describe('integrated research workspace', () => {
       await f.click('.ai4s-zotero-set-actions button')
       expect(f.element.querySelector('.ai4s-zotero-write-message')!.textContent).toBe(zh.wbAssistantBusy)
       expect(f.element.querySelector('.ai4s-zotero-set-actions button')!.textContent).toBe(zh.wbZoteroSendSet)
+    } finally { await f.close() }
+  })
+
+  it('expands saved research content and hands off the complete original evidence', async () => {
+    const f = await fixture()
+    try {
+      const abstract = `${'An observed finding. '.repeat(90)}\n\nA final limitation beyond the old cutoff.`
+      const text = `Migration study\nAda, Lin\n2024\nExample Journal\nDOI: 10.1234/example\nhttps://example.org/paper\n${abstract}`
+      await act(async () => f.workspace.researchSets.add({ kind: 'item', title: 'Migration study', text, sourceKey: 'external:semantic-scholar:sample' }))
+      const prompt = f.workspace.researchSets.prompt()
+      await f.click('.ai4s-workspace-nav button:nth-child(3)')
+      const list = f.element.querySelector('.ai4s-zotero-evidence-list')!
+      expect(list.textContent!.split('Migration study')).toHaveLength(2)
+      expect(list.querySelector('.ai4s-evidence-kind')!.textContent).toBe('文献')
+      expect(list.querySelector('.ai4s-evidence-meta')!.textContent).toContain('Example Journal · 2024')
+      expect(f.element.querySelector('.ai4s-zotero-set-detail h2')!.textContent).toBe('当前研究')
+      expect(f.element.querySelector('.ai4s-zotero-create-set')).toBeNull()
+      await f.click('.ai4s-evidence-expand')
+      expect(list.querySelector('.ai4s-evidence-expand')!.getAttribute('aria-expanded')).toBe('true')
+      expect(list.querySelector('.ai4s-evidence-body')!.textContent).toBe(abstract)
+      await f.click('.ai4s-zotero-set-actions button')
+      expect(f.props.prepareResearchDraft).toHaveBeenCalledWith(prompt)
+      expect(f.workspace.researchSets.active()!.evidence[0]!.text).toBe(text)
+      await f.click('.ai4s-evidence-remove')
+      expect(f.element.querySelector('.ai4s-set-empty')).not.toBeNull()
+      expect(f.element.querySelector('.ai4s-zotero-set-actions button')!.textContent).toBe(zh.wbZoteroSendSet)
+    } finally { await f.close() }
+  })
+
+  it('creates a named set from the sidebar, preserves existing material and returns focus', async () => {
+    const f = await fixture()
+    try {
+      await act(async () => f.workspace.researchSets.add({ kind: 'note', title: 'Keep this note', text: 'Original note', sourceKey: 'NOTE001' }))
+      await f.click('.ai4s-workspace-nav button:nth-child(3)')
+      await f.click('.ai4s-sets-new')
+      expect(document.activeElement).toBe(f.element.querySelector('.ai4s-zotero-create-set input'))
+      await f.fill('.ai4s-zotero-create-set input', 'Bird migration')
+      await f.click('.ai4s-zotero-create-set button[type=submit]')
+      expect(document.activeElement).toBe(f.element.querySelector('.ai4s-sets-new'))
+      expect(f.workspace.researchSets.active()!.name).toBe('Bird migration')
+      expect(f.element.querySelector('.ai4s-set-empty')).not.toBeNull()
+      await f.click('.ai4s-zotero-set-row')
+      expect(f.element.querySelector('.ai4s-evidence-content h3')!.textContent).toBe('Keep this note')
     } finally { await f.close() }
   })
 })

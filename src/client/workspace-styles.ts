@@ -2,6 +2,8 @@ import { HOME_CSS } from './home-styles.js'
 import { READING_THEME_CSS } from './reading-themes.js'
 import { LIBRARY_BROWSE_CSS } from './library-browse-styles.js'
 import { CONVERSATION_PANEL_CSS } from './conversation-panel-styles.js'
+import { LIBRARY_DETAIL_CSS } from './library-detail-styles.js'
+import { RESEARCH_SETS_CSS } from './research-sets-styles.js'
 
 /** The full workbench shell; keep native conversation sidebars compact. */
 export const WORKSPACE_CSS = `
@@ -71,19 +73,7 @@ export const WORKSPACE_CSS = `
 .ai4s-workspace-library>.ai4s-zotero{flex:1;min-height:0;height:auto;overflow:hidden;border:1px solid var(--ws-edge);border-radius:14px;box-shadow:var(--ws-shadow)}
 .ai4s-workspace-library .ai4s-zotero-heading{display:none}
 .ai4s-workspace-library .ai4s-zotero-head{padding:10px 14px;justify-content:flex-end}
-.ai4s-workspace-library .ai4s-zotero-status,.ai4s-workspace-library .ai4s-zotero-authorize,.ai4s-workspace-library .ai4s-zotero-authorized{font-size:12px}
-.ai4s-workspace-library .ai4s-zotero-sets{display:grid;grid-template-columns:170px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-content:start;gap:20px;padding:22px;overflow:auto}
-.ai4s-workspace-library .ai4s-zotero-create-set{grid-column:1 / -1;margin:0}
-.ai4s-workspace-library .ai4s-zotero-sets>.ai4s-zotero-write-message{grid-column:1 / -1}
-.ai4s-workspace-library .ai4s-zotero-set-list{flex-direction:column;margin:0;overflow:auto;gap:8px}
-.ai4s-workspace-library .ai4s-zotero-set-row{flex-shrink:0}
-.ai4s-workspace-library .ai4s-zotero-set-detail{min-width:0;overflow:auto;border-left:1px solid var(--wb-rule);padding:0 0 0 20px}
-.ai4s-workspace-library .ai4s-zotero-set-row{min-width:170px;padding:12px;font-size:13px;border-radius:10px}
-.ai4s-workspace-library .ai4s-zotero-set-row>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-align:left}
-.ai4s-workspace-library .ai4s-zotero-set-row small{font-size:12px}
-.ai4s-workspace-library .ai4s-zotero-set-detail h2{font-size:22px}
-.ai4s-workspace-library .ai4s-zotero-evidence-list strong{font-size:13px}
-.ai4s-workspace-library .ai4s-zotero-evidence-list p{font-size:13px;line-height:1.8}
+.ai4s-workspace-library .ai4s-zotero-status{font-size:12px}
 .ai4s-zotero-back{border:0;border-bottom:1px solid var(--wb-rule);background:transparent;text-align:left;padding:9px 14px;font-size:13px;color:var(--wb-muted)}
 .ai4s-wb-shell .ai4s-wb-hero h1>span{color:var(--wb-text)}
 .ai4s-inline-assistant .ai4s-assistant-suggestions button{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -101,7 +91,7 @@ export const WORKSPACE_CSS = `
 .ai4s-workspace-library .ai4s-zotero-item.is-selected,.ai4s-workspace-library .ai4s-zotero-set-row.is-selected{border-color:color-mix(in srgb,var(--ws-accent) 32%,transparent);background:var(--ws-accent-soft)}
 .ai4s-workspace-library .ai4s-zotero-collection-chevron,.ai4s-workspace-library .ai4s-zotero-doi,.ai4s-workspace-library .ai4s-zotero-link-button{color:var(--ws-accent)}
 .ai4s-workspace-library .ai4s-zotero-badge:not(.ai4s-zotero-badge-muted){background:var(--ws-accent-soft);color:var(--ws-accent)}
-.ai4s-workspace-library .ai4s-zotero-primary-action,.ai4s-workspace-library .ai4s-zotero-authorize,.ai4s-workspace-library .ai4s-zotero-detail-actions button:first-child{border-color:color-mix(in srgb,var(--ws-accent) 30%,transparent);background:var(--ws-accent-soft);color:var(--ws-accent)}
+.ai4s-workspace-library .ai4s-zotero-primary-action,.ai4s-workspace-library .ai4s-zotero-detail-actions button:first-child{border-color:color-mix(in srgb,var(--ws-accent) 30%,transparent);background:var(--ws-accent-soft);color:var(--ws-accent)}
 .ai4s-workspace-library .ai4s-zotero-detail{background:var(--wb-bg);container:ai4s-detail / inline-size}
 .ai4s-workspace-library .ai4s-zotero-detail-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .ai4s-workspace-library .ai4s-zotero-detail-actions button{min-width:0;white-space:normal;line-height:1.5}
@@ -126,7 +116,6 @@ export const WORKSPACE_CSS = `
 .ai4s-workspace-library .ai4s-zotero-reader-head h2{font-size:18px;line-height:1.5}
 .ai4s-workspace-library .ai4s-zotero-reader-pdf{height:clamp(420px,58vh,800px);border-radius:10px;border:1px solid var(--wb-border)}
 .ai4s-workspace-library .ai4s-zotero-reader-section{padding:16px;border:1px solid var(--wb-border);border-radius:12px;background:var(--ws-canvas)}
-.ai4s-workspace-library .ai4s-zotero-set-detail>header{padding:0 0 16px;border-bottom:1px solid var(--wb-rule);margin-bottom:16px}
 .ai4s-set-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;margin:28px auto;padding:24px;max-width:380px;color:var(--wb-muted)}
 .ai4s-set-empty svg{width:100px;color:var(--ws-accent)}
 .ai4s-set-empty p{font-size:13px;line-height:1.8}
@@ -138,7 +127,6 @@ export const WORKSPACE_CSS = `
 /* Keep the collection tree stable and give the paper list the remaining width. */
 .ai4s-zotero{container:ai4s-library / inline-size}
 .ai4s-zotero .ai4s-zotero-workspace{position:relative;grid-template-columns:clamp(196px,23%,248px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden}
-.ai4s-zotero .ai4s-zotero-workspace.has-detail{grid-template-columns:clamp(196px,21%,240px) minmax(260px,1fr) clamp(300px,34%,400px)}
 .ai4s-zotero .ai4s-zotero-collections{padding:12px 10px;scrollbar-gutter:stable}
 .ai4s-zotero .ai4s-zotero-section-title{padding:0 8px;margin-bottom:10px}
 .ai4s-zotero .ai4s-zotero-tree{margin-top:10px}
@@ -156,14 +144,9 @@ export const WORKSPACE_CSS = `
 .ai4s-zotero-detail-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -16px 12px;padding:10px 12px 10px 16px;border-bottom:1px solid var(--wb-rule);background:var(--wb-bg);color:var(--wb-muted);font-size:12px}
 .ai4s-zotero .ai4s-zotero-detail-close{display:grid;place-items:center;width:28px;height:28px;min-width:0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--wb-muted)}
 .ai4s-zotero .ai4s-zotero-detail-close:hover{background:var(--wb-hover);color:var(--wb-text)}
-@container ai4s-library (max-width:960px){
-  .ai4s-zotero .ai4s-zotero-workspace.has-detail{grid-template-columns:clamp(196px,23%,248px) minmax(0,1fr)}
-  .ai4s-zotero .ai4s-zotero-detail{position:absolute;inset:0 0 0 auto;z-index:3;box-sizing:border-box;width:min(420px,100%);border-left:1px solid var(--wb-border);box-shadow:-12px 0 32px #0000001a}
-}
 @container ai4s-library (max-width:600px){
-  .ai4s-zotero .ai4s-zotero-workspace,.ai4s-zotero .ai4s-zotero-workspace.has-detail{grid-template-columns:clamp(144px,34%,188px) minmax(0,1fr)}
+  .ai4s-zotero .ai4s-zotero-workspace{grid-template-columns:clamp(144px,34%,188px) minmax(0,1fr)}
   .ai4s-zotero .ai4s-zotero-collections{padding:10px 6px}
-  .ai4s-zotero .ai4s-zotero-detail{width:100%}
 }
 .ai4s-workspace-library .ai4s-zotero-item-meta,.ai4s-workspace-library .ai4s-zotero-detail-meta,.ai4s-workspace-library .ai4s-zotero-doi{font-size:12px;line-height:1.6}
 .ai4s-workspace-library .ai4s-zotero-list-toolbar,.ai4s-workspace-library .ai4s-zotero-section-title,.ai4s-workspace-library .ai4s-zotero-pagination,.ai4s-workspace-library .ai4s-zotero-pagination button{font-size:11px}
@@ -187,10 +170,6 @@ body[data-ds-dark-theme] .ai4s-wb-shell{color-scheme:dark}
   .ai4s-search-heading{flex:1 0 100%}
   .ai4s-source-picker{margin-left:0}
   .ai4s-wb-shell .ai4s-wb-hero{padding-right:0}
-  .ai4s-workspace-library .ai4s-zotero-set-detail>header{flex-direction:column}
-  .ai4s-workspace-library .ai4s-zotero-sets{display:flex;flex-direction:column;padding:16px}
-  .ai4s-workspace-library .ai4s-zotero-set-list{flex-direction:row;flex-shrink:0}
-  .ai4s-workspace-library .ai4s-zotero-set-detail{border-left:0;padding:12px 0 0;overflow:visible}
 }
 @container ai4s-stage (max-width:620px){
   .ai4s-workbench-stage>.ai4s-wb-header{flex-wrap:wrap;gap:8px;padding-top:12px;padding-bottom:10px}
@@ -209,5 +188,7 @@ body[data-ds-dark-theme] .ai4s-wb-shell{color-scheme:dark}
 ${HOME_CSS}
 ${READING_THEME_CSS}
 ${LIBRARY_BROWSE_CSS}
+${LIBRARY_DETAIL_CSS}
 ${CONVERSATION_PANEL_CSS}
+${RESEARCH_SETS_CSS}
 `

@@ -7,13 +7,27 @@ import { pathToFileURL } from 'node:url'
 
 type Route = { fetch(request: Request): Promise<Response> }
 
-function routeFixture() {
+function memoryCredentials() {
+  const records = new Map<string, unknown>()
+  return {
+    records,
+    readRecord: vi.fn(async (key: string) => records.get(key)),
+    modifyRecord: vi.fn(async (key: string, mutate: (current: unknown) => Promise<unknown>) => {
+      const next = await mutate(records.get(key))
+      if (next !== undefined) records.set(key, next)
+      return records.get(key)
+    }),
+  }
+}
+
+function routeFixture(credentials?: ReturnType<typeof memoryCredentials>) {
   let route: Route | undefined
   const register = vi.fn((definition: Route) => {
     route = definition
     return async () => {}
   })
   const ctx = {
+    get: (name: string) => name === 'credentials' ? credentials : undefined,
     inject(_names: string[], callback: (child: unknown) => void) {
       callback({ get: (name: string) => name === 'connection' ? { fetch: { register } } : undefined })
     },
@@ -231,7 +245,73 @@ describe('standalone Zotero route', () => {
       expect(response.status).toBe(200)
       expect(response.headers.get('content-type')).toBe('application/pdf')
       expect(await response.text()).toBe('%PDF-1.7\nfixture')
+      const resolved = await route.fetch(new Request('http://dsh.local/?action=file-location&key=PDF00001'))
+      expect(resolved.status).toBe(200)
+      await expect(resolved.json()).resolves.toEqual({ ok: true, value: { path } })
     } finally { await rm(directory, { recursive: true, force: true }) }
+  })
+
+  describe('remembered write grants', () => {
+    const zotero = (options: { remember: boolean; patchStatus?: number; deny?: boolean }) => vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/local/authorize')) return options.deny
+        ? Response.json({ denied: true }, { status: 403 })
+        : Response.json({ key: 'kept-key', remember: options.remember })
+      if (init?.method === 'PATCH') return new Response(null, { status: options.patchStatus ?? 204 })
+      return new Response('[]', { headers: { 'zotero-server-id': 'server-1' } })
+    })
+    const authorize = (route: Route) => route.fetch(new Request('http://dsh.local/?action=authorize', { method: 'POST' }))
+    const status = async (route: Route) => (await (await route.fetch(new Request('http://dsh.local/?action=status'))).json()).value
+    const update = (route: Route) => route.fetch(new Request('http://dsh.local/?action=update-tags', { method: 'PATCH', body: JSON.stringify({ key: 'ITEM0001', version: 1, tags: [] }) }))
+
+    it('restores an "Always Allow" key after a restart without asking Zotero again', async () => {
+      const credentials = memoryCredentials()
+      const upstream = zotero({ remember: true })
+      vi.stubGlobal('fetch', upstream)
+      await authorize(routeFixture(credentials).route)
+      expect(credentials.records.get('ai4scholar/zotero-write')).toEqual({ kind: 'grant', payload: { grants: { 'server-1': 'kept-key' } } })
+
+      const restarted = routeFixture(credentials).route
+      await expect(status(restarted)).resolves.toMatchObject({ writeAuthorized: true, writeRemembered: true })
+      expect((await update(restarted)).status).toBe(200)
+      expect((await update(restarted)).status).toBe(200)
+      expect(upstream.mock.calls.filter(([input]) => String(input).includes('/local/authorize'))).toHaveLength(1)
+      const patch = upstream.mock.calls.find(([, init]) => init?.method === 'PATCH')!
+      expect(new Headers(patch[1]!.headers).get('Zotero-API-Key')).toBe('kept-key')
+    })
+
+    it('never stores a one-time key', async () => {
+      const credentials = memoryCredentials()
+      vi.stubGlobal('fetch', zotero({ remember: false }))
+      await authorize(routeFixture(credentials).route)
+      expect(credentials.modifyRecord).not.toHaveBeenCalled()
+    })
+
+    it('drops a stored key that Zotero rejects with 401', async () => {
+      const credentials = memoryCredentials()
+      credentials.records.set('ai4scholar/zotero-write', { kind: 'grant', payload: { grants: { 'server-1': 'kept-key', 'server-2': 'other' } } })
+      vi.stubGlobal('fetch', zotero({ remember: true, patchStatus: 401 }))
+      const { route } = routeFixture(credentials)
+      expect((await update(route)).status).toBe(401)
+      expect(credentials.records.get('ai4scholar/zotero-write')).toEqual({ kind: 'grant', payload: { grants: { 'server-2': 'other' } } })
+      await expect(status(route)).resolves.toMatchObject({ writeAuthorized: false, writeRemembered: false })
+    })
+
+    it('forgets a remembered key on request', async () => {
+      const credentials = memoryCredentials()
+      vi.stubGlobal('fetch', zotero({ remember: true }))
+      const { route } = routeFixture(credentials)
+      await authorize(route)
+      await route.fetch(new Request('http://dsh.local/?action=forget-authorization', { method: 'POST' }))
+      expect(credentials.records.get('ai4scholar/zotero-write')).toEqual({ kind: 'grant', payload: { grants: {} } })
+      await expect(status(route)).resolves.toMatchObject({ writeAuthorized: false })
+      expect((await update(route)).status).toBe(403)
+    })
+
+    it('reports a denial in Zotero with its own code', async () => {
+      vi.stubGlobal('fetch', zotero({ remember: true, deny: true }))
+      const result = await authorize(routeFixture(memoryCredentials()).route)
+      await expect(result.json()).resolves.toMatchObject({ ok: false, code: 'ZOTERO_WRITE_DENIED' })
+    })
   })
 
   it.each(['https://example.com/paper.pdf', 'file://remote/paper.pdf', 'file:///tmp/wrong.pdf'])('rejects an unbound PDF location %s', async (location) => {
@@ -240,7 +320,26 @@ describe('standalone Zotero route', () => {
       ? new Response(null, { status: 302, headers: { location } })
       : Response.json({ key: 'PDF00001', data: { itemType: 'attachment', contentType: 'application/pdf', filename: 'paper.pdf' } }))
     vi.stubGlobal('fetch', upstream)
-    expect((await route.fetch(new Request('http://dsh.local/?action=file&key=PDF00001'))).status).toBe(502)
-    expect(upstream).toHaveBeenCalledTimes(2)
+    for (const action of ['file', 'file-location']) {
+      expect((await route.fetch(new Request(`http://dsh.local/?action=${action}&key=PDF00001`))).status).toBe(502)
+    }
+    expect(upstream).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not expose a native file path when the attachment bytes are not a PDF', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'ai4s-pdf-location-'))
+    try {
+      const path = join(directory, 'not-a-pdf.pdf')
+      await writeFile(path, 'ordinary text')
+      const { route } = routeFixture()
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('/file')
+        ? new Response(null, { status: 302, headers: { location: pathToFileURL(path).href } })
+        : Response.json({ key: 'PDF00001', data: { itemType: 'attachment', contentType: 'application/pdf', filename: 'not-a-pdf.pdf' } })))
+      const response = await route.fetch(new Request('http://dsh.local/?action=file-location&key=PDF00001'))
+      expect(response.status).toBe(502)
+      const body = await response.json()
+      expect(body.ok).toBe(false)
+      expect(JSON.stringify(body)).not.toContain(path)
+    } finally { await rm(directory, { recursive: true, force: true }) }
   })
 })

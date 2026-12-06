@@ -1,13 +1,24 @@
+import { READING_STATES, readingState, type ReadingFilter, type ReadingState } from '../shared/zotero-reading.js'
 import { ZoteroNoteEditor } from './ZoteroNoteEditor.js'
+import { ZoteroDetailDialog } from './ZoteroDetailDialog.js'
+import { ResearchSetsPane } from './ResearchSetsPane.js'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import type { ZoteroCollection, ZoteroItemDetail, ZoteroItemSummary } from '../shared/zotero.js'
 import { zoteroFileUrl } from '../shared/zotero.js'
+import { ZoteroRouteError } from './zotero-controller.js'
 import type { ZoteroLibraryController } from './zotero-controller.js'
 import type { ResearchEvidenceKind } from './research-sets.js'
 import { ResearchSetController } from './research-sets.js'
 
 export interface ZoteroLibraryCopy {
+  readingStatus: string
+  readingAll: string
+  readingUnread: string
+  readingActive: string
+  readingDone: string
+  readingConfirm: string
+  readingSaved: string
   title: string
   eyebrow: string
   connected: string
@@ -50,6 +61,15 @@ export interface ZoteroLibraryCopy {
   abstract: string
   attachments: string
   readPdf: string
+  openPdfTab: string
+  openingPdf: string
+  expand: string
+  collapse: string
+  edit: string
+  information: string
+  source: string
+  link: string
+  none: string
   closePdf: string
   notes: string
   previous: string
@@ -58,13 +78,16 @@ export interface ZoteroLibraryCopy {
   libraryTab: string
   readerTab: string
   setsTab: string
-  authorize: string
-  authorized: string
   authorizeHint: string
+  writeDenied: string
   addEvidence: string
   evidenceAdded: string
   sendEvidence: string
   sentEvidence: string
+  askPaper: string
+  paperQuestions: readonly string[]
+  askPrompt: string
+  askSent: string
   tags: string
   saveTags: string
   tagsPlaceholder: string
@@ -82,6 +105,11 @@ export interface ZoteroLibraryCopy {
   noFullText: string
   addAnnotation: string
   addFullText: string
+  defaultSet: string
+  setHint: string
+  cancel: string
+  expandEvidence: string
+  evidenceKinds: Record<ResearchEvidenceKind, string>
   newSet: string
   setNamePlaceholder: string
   createSet: string
@@ -104,6 +132,7 @@ interface Props {
   controller: ZoteroLibraryController
   researchSets: ResearchSetController
   onSendToAssistant?: (text: string) => Promise<unknown> | unknown
+  onOpenPdf?: ((key: string, signal: AbortSignal) => Promise<boolean>) | undefined
   view?: View
   onViewChange?: (view: View) => void
   showNavigation?: boolean
@@ -117,7 +146,7 @@ interface CollectionNode {
 
 type View = 'library' | 'reader' | 'sets'
 
-function LibraryControlIcon({ name }: { name: 'search' | 'refresh' | 'enter' | 'close' | 'folder' | 'library' | 'paper' | 'collapse' | 'expand' | 'plus' | 'panel' }) {
+function LibraryControlIcon({ name }: { name: 'search' | 'refresh' | 'enter' | 'close' | 'folder' | 'library' | 'paper' | 'collapse' | 'expand' | 'plus' | 'panel' | 'external' | 'copy' | 'ask' }) {
   const paths = {
     search: 'm21 21-5-5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0',
     refresh: 'M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 13 3M5 15a8 8 0 0 0 13 3',
@@ -128,6 +157,9 @@ function LibraryControlIcon({ name }: { name: 'search' | 'refresh' | 'enter' | '
     collapse: 'm8 4 4 4 4-4M4 12h16m-12 8 4-4 4 4',
     expand: 'm8 8 4-4 4 4M4 12h16m-12 4 4 4 4-4', plus: 'M12 5v14M5 12h14',
     panel: 'M3 4h18v16H3zM9 4v16',
+    external: 'M14 3h7v7m0-7L10 14M10 3H3v18h18v-7',
+    copy: 'M8 8h12v13H8zM4 16H2V2h13v2',
+    ask: 'M4 4h16v12H9l-5 4V4Zm4 5h8M8 12h5',
   }
   return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
 }
@@ -229,13 +261,17 @@ function CollectionRows({ nodes, ...props }: CollectionRowsProps) {
   return <>{nodes.map(node => <CollectionBranch key={node.collection.key} node={node} {...props} />)}</>
 }
 
-function ItemRow({ item, selected, onSelect }: { item: ZoteroItemSummary; selected: boolean; onSelect(): void }) {
+function readingLabel(copy: ZoteroLibraryCopy, state: ReadingState): string {
+  return state === 'read' ? copy.readingDone : state === 'reading' ? copy.readingActive : copy.readingUnread
+}
+
+function ItemRow({ item, selected, onSelect, copy }: { item: ZoteroItemSummary; selected: boolean; onSelect(): void; copy: ZoteroLibraryCopy }) {
   const authors = item.creators.slice(0, 2).join('; ') + (item.creators.length > 2 ? ' et al.' : '')
   return <button type="button" className={`ai4s-zotero-item${selected ? ' is-selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} title={[item.title, metadata(item), item.tags.join(', ')].filter(Boolean).join('\n')}>
     <span className="ai4s-zotero-item-icon"><LibraryControlIcon name="paper" /></span>
     <span className="ai4s-zotero-item-content">
-      <span className="ai4s-zotero-item-title">{item.title}</span>
-      <span className="ai4s-zotero-item-meta" title={item.creators.join('; ')}>{authors || '—'}<span className="ai4s-zotero-mobile-meta">{[item.year, item.venue].filter(Boolean).map(value => ` · ${value}`).join('')}</span></span>
+      <span className="ai4s-zotero-item-title">{item.title}</span><span className="ai4s-reading-badge" data-reading={readingState(item.tags)}>{readingLabel(copy, readingState(item.tags))}</span>
+      <span className="ai4s-zotero-item-meta" title={item.creators.join('; ')}><span className="ai4s-zotero-mobile-meta">{[item.year, item.venue].filter(Boolean).map(value => `${value} · `).join('')}</span>{authors || '—'}</span>
       {item.tags.length ? <span className="ai4s-zotero-item-badges">{item.tags.slice(0, 2).map(tag => <span key={tag} className="ai4s-zotero-badge ai4s-zotero-badge-muted">{tag}</span>)}</span> : null}
     </span>
     <span className="ai4s-zotero-item-year">{item.year || '—'}</span>
@@ -244,65 +280,71 @@ function ItemRow({ item, selected, onSelect }: { item: ZoteroItemSummary; select
   </button>
 }
 
+function itemText(detail: ZoteroItemDetail): string {
+  return [detail.title, metadata(detail), detail.abstract].filter(Boolean).join('\n')
+}
+
 function DetailEvidence({ copy, detail, onAdd, onSend }: { copy: ZoteroLibraryCopy; detail: ZoteroItemDetail; onAdd(kind: ResearchEvidenceKind, title: string, text: string, sourceKey: string, pageLabel?: string): void; onSend: ((text: string) => void) | undefined }) {
-  const text = [detail.title, metadata(detail), detail.abstract].filter(Boolean).join('\n')
+  const text = itemText(detail)
   return <><button type="button" className="ai4s-zotero-secondary-action" onClick={() => onAdd('item', detail.title, text, detail.key)}>{copy.addEvidence}</button><button type="button" className="ai4s-zotero-secondary-action" disabled={!onSend} onClick={() => onSend?.(`[Zotero item ${detail.key}]\n${text}`)}>{copy.sendEvidence}</button></>
 }
 
-function ReaderPane({ copy, detail, pdfKey, setPdfKey, onSelectPdf, onAdd, onSend, onBrowse }: { onBrowse(): void; copy: ZoteroLibraryCopy; detail: ZoteroItemDetail | undefined; pdfKey: string; setPdfKey(key: string): void; onSelectPdf(key: string): void; onAdd(kind: ResearchEvidenceKind, title: string, text: string, sourceKey: string, pageLabel?: string): void; onSend: ((text: string) => void) | undefined }) {
+/** Questions scoped to one paper; the item key lets the conversation read its full text. */
+function AskPaper({ copy, detail, onSend }: { copy: ZoteroLibraryCopy; detail: ZoteroItemDetail; onSend(text: string, sent: string): void }) {
+  return <section className="ai4s-zotero-ask" aria-label={copy.askPaper}><div className="ai4s-zotero-ask-actions">
+    {copy.paperQuestions.map((question) => <button type="button" key={question} className="ai4s-zotero-secondary-action" onClick={() => onSend(`${format(copy.askPrompt, { question })}\n\n[Zotero item ${detail.key}]\n${itemText(detail)}`, copy.askSent)}>{question}</button>)}
+  </div></section>
+}
+
+function ReaderPane({ copy, detail, pdfKey, setPdfKey, onSelectPdf, onAdd, onSend, onBrowse, onReadPdf, inlinePdf, pdfBusy }: {
+  onBrowse(): void; copy: ZoteroLibraryCopy; detail: ZoteroItemDetail | undefined; pdfKey: string;
+  setPdfKey(key: string): void; onSelectPdf(key: string): void; onReadPdf(key: string): void;
+  inlinePdf: boolean; pdfBusy: boolean;
+  onAdd(kind: ResearchEvidenceKind, title: string, text: string, sourceKey: string, pageLabel?: string): void;
+  onSend: ((text: string) => void) | undefined;
+}) {
+  const [section, setSection] = useState<'annotations' | 'fulltext'>('annotations')
   if (!detail) return <div className="ai4s-zotero-empty ai4s-zotero-reader-empty"><LibraryControlIcon name="paper" /><p>{copy.selectHint}</p><button type="button" className="ai4s-zotero-secondary-action" onClick={onBrowse}>{copy.browseLibrary}</button></div>
-  const pdfs = detail.attachments.filter((attachment) => attachment.isPdf)
+  const pdfs = detail.attachments.filter(attachment => attachment.isPdf)
   const activePdf = pdfKey || pdfs[0]?.key || ''
-  const annotations = detail.annotations.filter((annotation) => !activePdf || annotation.attachmentKey === activePdf)
+  const annotations = detail.annotations.filter(annotation => !activePdf || annotation.attachmentKey === activePdf)
   const fulltext = detail.fulltext?.attachmentKey === activePdf ? detail.fulltext : undefined
   return <div className="ai4s-zotero-reader">
-    <header className="ai4s-zotero-reader-head"><div><small>{copy.readerTab}</small><h2>{detail.title}</h2></div><select value={activePdf} onChange={(event) => { setPdfKey(event.target.value); onSelectPdf(event.target.value) }} aria-label={copy.attachments}>
-      <option value="">{copy.noFullText}</option>{pdfs.map((pdf) => <option key={pdf.key} value={pdf.key}>{pdf.title}</option>)}
-    </select></header>
-    {activePdf ? <iframe className="ai4s-zotero-pdf ai4s-zotero-reader-pdf" title={copy.readPdf} src={zoteroFileUrl(activePdf)} /> : <p className="ai4s-zotero-muted">{copy.noFullText}</p>}
-    <section className="ai4s-zotero-reader-section"><div className="ai4s-zotero-section-heading"><h3>{copy.annotations}</h3><small>{annotations.length}</small></div>
-      {annotations.length ? <ul className="ai4s-zotero-annotation-list">{annotations.map((annotation) => <li key={annotation.key}>
+    <header className="ai4s-zotero-reader-head"><h2>{detail.title}</h2>
+      <div className="ai4s-zotero-reader-controls">
+        {pdfs.length > 1 ? <select value={activePdf} onChange={event => { setPdfKey(event.target.value); onSelectPdf(event.target.value) }} aria-label={copy.attachments}>
+          {pdfs.map(pdf => <option key={pdf.key} value={pdf.key}>{pdf.title}</option>)}
+        </select> : null}
+        {activePdf ? <button type="button" className="ai4s-zotero-secondary-action" disabled={pdfBusy} title={copy.openPdfTab} onClick={() => onReadPdf(activePdf)}><LibraryControlIcon name="external" />{pdfBusy ? copy.openingPdf : copy.readPdf}</button> : null}
+      </div>
+    </header>
+    {inlinePdf && activePdf ? <iframe className="ai4s-zotero-pdf ai4s-zotero-reader-pdf" title={copy.readPdf} src={`${zoteroFileUrl(activePdf)}#navpanes=0&view=FitH`} /> : null}
+    <nav className="ai4s-zotero-excerpt-tabs" aria-label={copy.readerTab}>
+      <button type="button" aria-current={section === 'annotations' ? 'page' : undefined} onClick={() => setSection('annotations')}>{copy.annotations}<small>{annotations.length}</small></button>
+      <button type="button" aria-current={section === 'fulltext' ? 'page' : undefined} onClick={() => setSection('fulltext')}>{copy.fullText}{fulltext ? <small>{fulltext.content.length.toLocaleString()}</small> : null}</button>
+    </nav>
+    {section === 'annotations' ? <section className="ai4s-zotero-reader-section">
+      {annotations.length ? <ul className="ai4s-zotero-annotation-list">{annotations.map(annotation => <li key={annotation.key}>
         <div><span className="ai4s-zotero-badge">{annotation.type}</span>{annotation.pageLabel ? <small> · p. {annotation.pageLabel}</small> : null}</div>
         {annotation.text ? <p>{annotation.text}</p> : null}{annotation.comment ? <p className="ai4s-zotero-muted">{annotation.comment}</p> : null}
         <div className="ai4s-zotero-evidence-actions"><button type="button" className="ai4s-zotero-link-button" onClick={() => onAdd('annotation', `${detail.title} · ${annotation.type}`, [annotation.text, annotation.comment].filter(Boolean).join('\n'), annotation.key, annotation.pageLabel)}>{copy.addAnnotation}</button><button type="button" className="ai4s-zotero-link-button" disabled={!onSend} onClick={() => onSend?.(`[Zotero annotation ${annotation.key} on ${detail.title}]\n${[annotation.text, annotation.comment].filter(Boolean).join('\n')}`)}>{copy.sendEvidence}</button></div>
-      </li>)}</ul> : <p className="ai4s-zotero-muted">{copy.noAnnotations}</p>}
-    </section>
-    <section className="ai4s-zotero-reader-section"><div className="ai4s-zotero-section-heading"><h3>{copy.fullText}</h3>{fulltext ? <small>{fulltext.content.length.toLocaleString()}</small> : null}</div>
-      {fulltext ? <><pre className="ai4s-zotero-fulltext">{fulltext.content.slice(0, 40000)}</pre><div className="ai4s-zotero-evidence-actions"><button type="button" className="ai4s-zotero-secondary-action" onClick={() => onAdd('fulltext', `${detail.title} · ${copy.fullText}`, fulltext.content, fulltext.attachmentKey)}>{copy.addFullText}</button><button type="button" className="ai4s-zotero-secondary-action" disabled={!onSend} onClick={() => onSend?.(`[Zotero fulltext ${fulltext.attachmentKey} for ${detail.title}]\n${fulltext.content}`)}>{copy.sendEvidence}</button></div></> : <p className="ai4s-zotero-muted">{copy.noFullText}</p>}
-    </section>
+      </li>)}</ul> : <p className="ai4s-zotero-muted ai4s-zotero-excerpt-empty">{copy.noAnnotations}</p>}
+    </section> : <section className="ai4s-zotero-reader-section">
+      {fulltext ? <><div className="ai4s-zotero-evidence-actions"><button type="button" className="ai4s-zotero-secondary-action" onClick={() => onAdd('fulltext', `${detail.title} · ${copy.fullText}`, fulltext.content, fulltext.attachmentKey)}>{copy.addFullText}</button><button type="button" className="ai4s-zotero-secondary-action" disabled={!onSend} onClick={() => onSend?.(`[Zotero fulltext ${fulltext.attachmentKey} for ${detail.title}]\n${fulltext.content}`)}>{copy.sendEvidence}</button></div><pre className="ai4s-zotero-fulltext">{fulltext.content.slice(0, 40000)}</pre></> : <p className="ai4s-zotero-muted ai4s-zotero-excerpt-empty">{copy.noFullText}</p>}
+    </section>}
   </div>
 }
 
-function SetsPane({ copy, state, controller, onSend, onBrowse }: { copy: ZoteroLibraryCopy; state: ReturnType<ResearchSetController['store']['getSnapshot']>; controller: ResearchSetController; onBrowse(): void; onSend: ((text: string) => Promise<unknown> | unknown) | undefined }) {
-  const [name, setName] = useState('')
-  const [sent, setSent] = useState(false)
-  const [sending, setSending] = useState(false)
-  const [sendError, setSendError] = useState('')
-  const active = state.sets.find((set) => set.id === state.activeSetId)
-  const create = (event: FormEvent): void => { event.preventDefault(); if (controller.create(name)) setName('') }
-  const send = async (): Promise<void> => {
-    if (!active || !onSend || sending) return
-    setSending(true); setSent(false); setSendError('')
-    try { await onSend(controller.prompt(active.id)); setSent(true) }
-    catch (error) { setSendError(error instanceof Error ? error.message : String(error)) }
-    finally { setSending(false) }
-  }
-  return <div className="ai4s-zotero-sets">
-    {sendError ? <p className="ai4s-zotero-write-message" role="status">{sendError}</p> : null}
-    <form className="ai4s-zotero-create-set" onSubmit={create}><input value={name} onChange={(event) => setName(event.target.value)} placeholder={copy.setNamePlaceholder} aria-label={copy.setNamePlaceholder} /><button type="submit">＋ {copy.createSet}</button></form>
-    <div className="ai4s-zotero-set-list">{state.sets.length ? state.sets.map((set) => <button type="button" key={set.id} className={`ai4s-zotero-set-row${set.id === state.activeSetId ? ' is-selected' : ''}`} aria-current={set.id === state.activeSetId ? 'true' : undefined} onClick={() => { controller.select(set.id); setSent(false) }}><span title={set.name}>{set.name}</span><small>{format(copy.evidence, { count: set.evidence.length })}</small></button>) : <p className="ai4s-zotero-muted">{copy.noSets}</p>}</div>
-    {active ? <section className="ai4s-zotero-set-detail"><header><div><small>{copy.setsTab}</small><h2>{active.name}</h2></div><div className="ai4s-zotero-set-actions"><button type="button" className="ai4s-zotero-primary-action" disabled={sending || !active.evidence.length || !onSend} onClick={() => { void send() }}>{sent ? copy.sentSet : copy.sendSet}</button>{state.sets.length > 1 ? <button type="button" className="ai4s-zotero-link-button" onClick={() => { if (confirmWrite(copy.deleteSet)) controller.delete(active.id) }}>{copy.deleteSet}</button> : null}</div></header>
-      {active.evidence.length ? <ul className="ai4s-zotero-evidence-list">{active.evidence.map((entry) => <li key={entry.id}><div className="ai4s-zotero-evidence-head"><span className="ai4s-zotero-badge">{entry.kind}</span>{entry.pageLabel ? <small> · p. {entry.pageLabel}</small> : null}<button type="button" onClick={() => controller.remove(entry.id)}>{copy.removeEvidence}</button></div><strong>{entry.title}</strong><p>{entry.text.slice(0, 900)}{entry.text.length > 900 ? '…' : ''}</p></li>)}</ul> : <div className="ai4s-set-empty"><svg viewBox="0 0 96 72" fill="none" aria-hidden="true"><rect x="14" y="16" width="42" height="48" rx="6" stroke="currentColor" opacity=".25"/><rect x="38" y="6" width="42" height="48" rx="6" fill="var(--ws-accent-soft,var(--wb-panel))" stroke="currentColor" opacity=".7"/><path d="M48 21h22M48 29h16M48 37h19" stroke="currentColor" strokeLinecap="round" opacity=".6"/></svg><p>{copy.noEvidence}</p><button type="button" className="ai4s-zotero-primary-action" onClick={onBrowse}>{copy.myLibrary} →</button></div>}
-    </section> : null}
-  </div>
-}
-
-export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssistant, view: controlledView, onViewChange, showNavigation = true, layout = 'workspace' }: Props) {
+export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssistant, onOpenPdf, view: controlledView, onViewChange, showNavigation = true, layout = 'workspace' }: Props) {
   const state = useSyncExternalStore(controller.store.subscribe, () => controller.store.getSnapshot())
   const researchState = useSyncExternalStore(researchSets.store.subscribe, () => researchSets.store.getSnapshot())
   const compact = layout === 'conversation'
+  const panelRef = useRef<HTMLElement>(null)
+  const [panelWidth, setPanelWidth] = useState(0)
+  const wide = compact && panelWidth >= 760
   const collectionsId = useId()
   const [collectionsOpen, setCollectionsOpen] = useState(false)
+  const collectionDrawerOpen = compact && !wide && collectionsOpen
   const restoreCollectionsFocus = useRef(false)
   const collectionsButton = useRef<HTMLButtonElement>(null)
   const [localView, setLocalView] = useState<View>('library')
@@ -311,6 +353,10 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
   const [draft, setDraft] = useState(state.query)
   const [copyState, setCopyState] = useState(false)
   const [pdfKey, setPdfKey] = useState('')
+  const [inlinePdf, setInlinePdf] = useState(false)
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const pdfRequest = useRef<AbortController>()
+  const [askOpen, setAskOpen] = useState(false)
   const [tagDraft, setTagDraft] = useState('')
   const [collectionDraft, setCollectionDraft] = useState<string[]>([])
   const [noteDraft, setNoteDraft] = useState('')
@@ -329,8 +375,7 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
   const branchKeys = useMemo(() => new Set(state.collections.map(collection => collection.parentKey).filter((key): key is string => !!key)), [state.collections])
   const collectionsExpanded = [...branchKeys].some(key => expandedCollections.has(key))
   const listRef = useRef<HTMLDivElement>(null)
-  const restoreItemFocus = useRef<HTMLButtonElement | null>(null)
-  const detailCloseButton = useRef<HTMLButtonElement>(null)
+  const restoreItemFocus = useRef<HTMLElement | null>(null)
   const breadcrumbRef = useRef<HTMLElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const collectionFilterRef = useRef<HTMLInputElement>(null)
@@ -341,20 +386,29 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
   }
   const selectCollection = (key: string) => {
     void controller.selectCollection(key)
-    if (compact && collectionsOpen) closeCollections()
+    if (collectionDrawerOpen) closeCollections()
   }
   const selected = state.detail?.key === state.selectedKey ? state.detail : undefined
+  const detailOpen = view === 'library' && !!state.selectedKey && !collectionDrawerOpen
   const closeDetails = (): void => {
-    const row = listRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"]') ?? null
-    if (compact) restoreItemFocus.current = row
-    else row?.focus({ preventScroll: true })
+    const row = listRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"]') ?? searchRef.current
+    restoreItemFocus.current = row
     controller.clearSelection()
   }
   useEffect(() => { void controller.attach(); researchSets.attach() }, [controller, researchSets])
-  useEffect(() => { setDraft(state.query) }, [state.query])
   useEffect(() => {
-    if (compact && state.selectedKey && view === 'library') detailCloseButton.current?.focus({ preventScroll: true })
-  }, [compact, state.selectedKey, view])
+    const element = panelRef.current
+    if (!compact || !element) return
+    setPanelWidth(element.getBoundingClientRect().width)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(entries => setPanelWidth(entries[0]?.contentRect.width ?? 0))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [compact])
+  useEffect(() => () => pdfRequest.current?.abort(), [])
+  useEffect(() => { pdfRequest.current?.abort(); setPdfBusy(false) }, [state.selectedKey])
+  useEffect(() => { if (wide) setCollectionsOpen(false) }, [wide])
+  useEffect(() => { setDraft(state.query) }, [state.query])
   useEffect(() => {
     if (!state.selectedKey && restoreItemFocus.current) {
       restoreItemFocus.current.focus({ preventScroll: true })
@@ -363,12 +417,12 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
   }, [state.selectedKey])
   useEffect(() => {
     if (!compact || view !== 'library') return
-    if (collectionsOpen) collectionFilterRef.current?.focus()
+    if (collectionDrawerOpen) collectionFilterRef.current?.focus()
     else if (restoreCollectionsFocus.current) {
       collectionsButton.current?.focus({ preventScroll: true })
       restoreCollectionsFocus.current = false
     }
-  }, [compact, collectionsOpen, view])
+  }, [compact, collectionDrawerOpen, view])
   useEffect(() => {
     if (path.length > 1) setExpandedCollections(current => new Set([...current, ...path.slice(0, -1).map(collection => collection.key)]))
   }, [path])
@@ -381,6 +435,8 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
   useEffect(() => {
     setCopyState(false)
     setPdfKey('')
+    setInlinePdf(false)
+    setAskOpen(false)
     setTagDraft(selected?.tags.join(', ') ?? '')
     setCollectionDraft(selected?.collections ?? [])
     setNoteDraft('')
@@ -388,8 +444,24 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
   }, [state.selectedKey, selected?.tags, selected?.collections])
   useEffect(() => {
     const attachmentKey = pdfKey || selected?.attachments.find((attachment) => attachment.isPdf)?.key
-    if (selected && attachmentKey && selected.fulltext?.attachmentKey !== attachmentKey) void controller.loadFulltext(attachmentKey)
-  }, [controller, pdfKey, selected])
+    if (view === 'reader' && selected && attachmentKey && selected.fulltext?.attachmentKey !== attachmentKey) void controller.loadFulltext(attachmentKey)
+  }, [controller, pdfKey, selected, view])
+
+  const readPdf = async (key: string): Promise<void> => {
+    pdfRequest.current?.abort()
+    const request = new AbortController()
+    pdfRequest.current = request
+    setPdfBusy(true); setWriteMessage('')
+    try {
+      const opened = await onOpenPdf?.(key, request.signal)
+      if (request.signal.aborted) return
+      if (!opened) { setPdfKey(key); setInlinePdf(true); setView('reader') }
+    } catch (error) {
+      if (!request.signal.aborted) setWriteMessage(error instanceof Error ? error.message : String(error))
+    } finally {
+      if (!request.signal.aborted) setPdfBusy(false)
+    }
+  }
 
   const submitSearch = (): void => { void controller.search(draft.trim()) }
   const clearSearch = (): void => {
@@ -415,18 +487,20 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
     researchSets.add({ kind, title, text, sourceKey, ...(pageLabel ? { pageLabel } : {}) })
     setWriteMessage(copy.evidenceAdded)
   }
-  const sendEvidence: ((text: string) => void) | undefined = onSendToAssistant === undefined ? undefined : (text) => {
+  const sendEvidence: ((text: string, sent?: string) => void) | undefined = onSendToAssistant === undefined ? undefined : (text, sent = copy.sentEvidence) => {
     if (!text.trim()) return
-    void Promise.resolve(onSendToAssistant(text)).then(() => setWriteMessage(copy.sentEvidence)).catch((error: unknown) => setWriteMessage(error instanceof Error ? error.message : String(error)))
+    void Promise.resolve(onSendToAssistant(text)).then(() => setWriteMessage(sent)).catch((error: unknown) => setWriteMessage(error instanceof Error ? error.message : String(error)))
   }
   const runWrite = async (action: () => Promise<void>, success = ''): Promise<void> => {
-    if (!state.connection.writeAuthorized) { setWriteMessage(copy.authorizeHint); return }
+    // The controller asks Zotero for access on demand; its dialog may open behind DSH.
+    setWriteMessage(state.connection.writeAuthorized ? '' : copy.authorizeHint)
     setWriteBusy(true)
-    try { await action(); setWriteMessage(success) } catch (error) { setWriteMessage(error instanceof Error ? error.message : String(error)) } finally { setWriteBusy(false) }
+    try { await action(); setWriteMessage(success) } catch (error) { setWriteMessage(error instanceof ZoteroRouteError && error.code === 'ZOTERO_WRITE_DENIED' ? copy.writeDenied : error instanceof Error ? error.message : String(error)) } finally { setWriteBusy(false) }
   }
-  const authorize = async (): Promise<void> => {
-    setWriteBusy(true); setWriteMessage('')
-    try { await controller.authorize(); await controller.refresh(); setWriteMessage(copy.authorized) } catch (error) { setWriteMessage(error instanceof Error ? error.message : String(error)) } finally { setWriteBusy(false) }
+  const changeReading = (next: ReadingState): void => {
+    if (!selected || selected.version === undefined || writeBusy || readingState(selected.tags) === next) return
+    if (!confirmWrite(copy.readingConfirm.replace('{status}', readingLabel(copy, next)))) return
+    void runWrite(() => controller.setReadingState(selected.key, selected.version!, selected.tags, next), copy.readingSaved)
   }
   const saveTags = (): void => {
     if (!selected || selected.version === undefined || !confirmWrite(copy.saveTags)) return
@@ -459,43 +533,77 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
   const canPrevious = state.offset > 0 && !state.itemsLoading
   const canNext = state.offset + state.items.length < state.total && !state.itemsLoading
 
-  return <section className="ai4s-zotero" data-layout={layout} aria-label={copy.title}>
+  const evidenceCount = researchState.sets.find(set => set.id === researchState.activeSetId)?.evidence.length ?? 0
+  const navigationBar = showNavigation ? <nav className="ai4s-zotero-tabs" aria-label={copy.title}>
+    <button type="button" className={view === 'library' ? 'is-selected' : ''} aria-current={view === 'library' ? 'page' : undefined} onClick={() => setView('library')}>{copy.libraryTab}</button>
+    <button type="button" className={view === 'reader' ? 'is-selected' : ''} aria-current={view === 'reader' ? 'page' : undefined} onClick={() => setView('reader')}>{copy.readerTab}</button>
+    <button type="button" className={view === 'sets' ? 'is-selected' : ''} aria-current={view === 'sets' ? 'page' : undefined} onClick={() => setView('sets')}>{copy.setsTab}{evidenceCount ? <small>{evidenceCount}</small> : null}</button>
+  </nav> : null
+  const firstPdf = selected?.attachments.find(attachment => attachment.isPdf)
+  const selectedCollections = state.collections.filter(collection => selected?.collections.includes(collection.key))
+
+  return <section ref={panelRef} className="ai4s-zotero" data-layout={layout} data-columns={compact ? wide ? 2 : 1 : undefined} aria-label={copy.title}>
+    <div className="ai4s-zotero-content" {...(detailOpen ? { inert: '', 'aria-hidden': true } : {})}>
     {view !== 'sets' || showNavigation ? <header className="ai4s-zotero-head">
-      {compact ? <span className="ai4s-zotero-compact-brand">Zotero</span> : <div className="ai4s-zotero-heading"><span className="ai4s-zotero-mark">Z</span><div><small>{copy.eyebrow}</small><h1>{copy.title}</h1></div></div>}
-      <div className="ai4s-zotero-head-actions"><span className={`ai4s-zotero-status${state.connection.connected ? ' is-connected' : ''}`}><i />{state.connection.connected ? copy.connected : copy.offline}</span>{state.connection.connected && !state.connection.writeAuthorized ? <button type="button" className="ai4s-zotero-authorize" disabled={writeBusy} onClick={() => { void authorize() }}>{copy.authorize}</button> : state.connection.writeAuthorized ? <span className="ai4s-zotero-authorized">✓ {copy.authorized}</span> : null}<button type="button" className="ai4s-zotero-refresh" onClick={() => { void controller.refresh() }} aria-label={copy.refresh} title={copy.refresh} disabled={state.status === 'loading' || state.itemsLoading}><LibraryControlIcon name="refresh" /></button></div>
+      {compact ? navigationBar : <div className="ai4s-zotero-heading"><span className="ai4s-zotero-mark">Z</span><div><small>{copy.eyebrow}</small><h1>{copy.title}</h1></div></div>}
+      <div className="ai4s-zotero-head-actions"><span className={`ai4s-zotero-status${state.connection.connected ? ' is-connected' : ''}`} title={state.connection.connected ? copy.connected : copy.offline}><i /><span>{state.connection.connected ? copy.connected : copy.offline}</span></span><button type="button" className="ai4s-zotero-refresh" onClick={() => { void controller.refresh() }} aria-label={copy.refresh} title={copy.refresh} disabled={state.status === 'loading' || state.itemsLoading}><LibraryControlIcon name="refresh" /></button></div>
     </header> : null}
     {view !== 'sets' && !state.connection.connected && state.status !== 'loading' ? <p className="ai4s-zotero-connect-hint" role="status">{state.error || copy.connectHint}</p> : null}
-    {showNavigation ? <nav className="ai4s-zotero-tabs" aria-label={copy.title}><button type="button" className={view === 'library' ? 'is-selected' : ''} aria-current={view === 'library' ? 'page' : undefined} onClick={() => setView('library')}>{copy.libraryTab}</button><button type="button" className={view === 'reader' ? 'is-selected' : ''} aria-current={view === 'reader' ? 'page' : undefined} onClick={() => setView('reader')}>{copy.readerTab}</button><button type="button" className={view === 'sets' ? 'is-selected' : ''} aria-current={view === 'sets' ? 'page' : undefined} onClick={() => setView('sets')}>{copy.setsTab}<small>{researchState.sets.find((set) => set.id === researchState.activeSetId)?.evidence.length ?? 0}</small></button></nav> : view === 'reader' ? <button className="ai4s-zotero-back" type="button" onClick={() => setView('library')}>← {copy.libraryTab}</button> : null}
-    {writeMessage ? <p className="ai4s-zotero-write-message" role="status">{writeMessage}</p> : null}
-    {view === 'reader' ? <ReaderPane onBrowse={() => setView('library')} copy={copy} detail={selected} pdfKey={pdfKey} setPdfKey={setPdfKey} onSelectPdf={(key) => { void controller.loadFulltext(key) }} onAdd={addEvidence} onSend={sendEvidence} /> : view === 'sets' ? <SetsPane onBrowse={() => setView('library')} copy={copy} state={researchState} controller={researchSets} onSend={onSendToAssistant} /> : <div className={`ai4s-zotero-workspace${state.selectedKey ? ' has-detail' : ''}`} onKeyDown={event => { if (event.key === 'Escape' && !event.nativeEvent.isComposing) { if (compact && collectionsOpen) { event.preventDefault(); event.stopPropagation(); closeCollections() } else if (state.selectedKey) { event.preventDefault(); event.stopPropagation(); closeDetails() } } }}>
-      <aside id={collectionsId} className="ai4s-zotero-collections" aria-label={copy.collections} hidden={compact && !collectionsOpen}>
-        <div className="ai4s-zotero-section-title">{compact ? <button type="button" className="ai4s-zotero-collections-close" aria-label={copy.hideCollections} title={copy.hideCollections} onClick={closeCollections}><LibraryControlIcon name="close" /></button> : null}<span>{copy.collections}</span><small>{state.collections.length}</small><button type="button" className="ai4s-zotero-tree-toggle" disabled={!branchKeys.size || !!collectionQuery} aria-label={collectionsExpanded ? copy.collapseAllCollections : copy.expandAllCollections} title={collectionsExpanded ? copy.collapseAllCollections : copy.expandAllCollections} onClick={() => setExpandedCollections(collectionsExpanded ? new Set() : new Set(branchKeys))}><LibraryControlIcon name={collectionsExpanded ? 'collapse' : 'expand'} /></button></div>
+    {!compact ? navigationBar : null}
+    {!showNavigation && view === 'reader' ? <button className="ai4s-zotero-back" type="button" onClick={() => setView('library')}>← {copy.libraryTab}</button> : null}
+    {writeMessage && !detailOpen ? <p className="ai4s-zotero-write-message" role="status">{writeMessage}</p> : null}
+    {view === 'reader' ? <ReaderPane onReadPdf={key => { void readPdf(key) }} inlinePdf={inlinePdf} pdfBusy={pdfBusy} onBrowse={() => setView('library')} copy={copy} detail={selected} pdfKey={pdfKey} setPdfKey={setPdfKey} onSelectPdf={(key) => { void controller.loadFulltext(key) }} onAdd={addEvidence} onSend={sendEvidence} /> : view === 'sets' ? <ResearchSetsPane onBrowse={() => setView('library')} copy={copy} state={researchState} controller={researchSets} onSend={onSendToAssistant} /> : <div className={`ai4s-zotero-workspace${collectionDrawerOpen ? ' choosing-collection' : ''}`} onKeyDown={event => { if (event.key === 'Escape' && !event.nativeEvent.isComposing && collectionDrawerOpen) { event.preventDefault(); event.stopPropagation(); closeCollections() } }}>
+      <aside id={collectionsId} className="ai4s-zotero-collections" aria-label={copy.collections} hidden={compact && !wide && !collectionsOpen}>
+        <div className="ai4s-zotero-section-title">{compact && !wide ? <button type="button" className="ai4s-zotero-collections-close" aria-label={copy.hideCollections} title={copy.hideCollections} onClick={closeCollections}><LibraryControlIcon name="close" /></button> : null}<span>{copy.collections}</span><small>{state.collections.length}</small><button type="button" className="ai4s-zotero-tree-toggle" disabled={!branchKeys.size || !!collectionQuery} aria-label={collectionsExpanded ? copy.collapseAllCollections : copy.expandAllCollections} title={collectionsExpanded ? copy.collapseAllCollections : copy.expandAllCollections} onClick={() => setExpandedCollections(collectionsExpanded ? new Set() : new Set(branchKeys))}><LibraryControlIcon name={collectionsExpanded ? 'collapse' : 'expand'} /></button></div>
         <div className="ai4s-zotero-collection-search"><LibraryControlIcon name="search" /><input ref={collectionFilterRef} type="search" value={collectionFilter} onChange={event => setCollectionFilter(event.target.value)} placeholder={copy.filterCollections} aria-label={copy.filterCollections} />{collectionFilter ? <button type="button" aria-label={copy.clearCollectionFilter} title={copy.clearCollectionFilter} onClick={() => { setCollectionFilter(''); collectionFilterRef.current?.focus() }}><LibraryControlIcon name="close" /></button> : null}</div>
         <div className={`ai4s-zotero-collection-row ai4s-zotero-root${state.collectionKey === '' ? ' is-selected' : ''}`}><span className="ai4s-zotero-collection-spacer" aria-hidden="true" /><button type="button" className="ai4s-zotero-collection" title={copy.allItems} aria-current={state.collectionKey === '' ? 'page' : undefined} onClick={() => selectCollection('')}><LibraryControlIcon name="library" /><span className="ai4s-zotero-collection-name">{copy.allItems}</span></button></div>
         <div className="ai4s-zotero-tree">{filteredForest.length ? <CollectionRows nodes={filteredForest} selected={state.collectionKey} copy={copy} expandedKeys={expandedCollections} filtering={!!collectionQuery} onToggle={toggleCollection} onSelect={selectCollection} /> : <p className="ai4s-zotero-empty-small" role="status">{state.collectionsLoading ? copy.loading : collectionQuery ? copy.noMatchingCollections : copy.noCollections}</p>}</div>
         <div className="ai4s-zotero-collection-footer">{creatingCollection ? <form className="ai4s-zotero-create-collection" onSubmit={createCollection}><input ref={collectionNameRef} value={collectionName} onChange={(event) => setCollectionName(event.target.value)} placeholder={copy.collectionNamePlaceholder} aria-label={copy.collectionNamePlaceholder} /><div><button type="button" onClick={() => setCreatingCollection(false)}>{copy.closePdf}</button><button type="submit" disabled={writeBusy || !collectionName.trim()}>{copy.createCollection}</button></div></form> : <button type="button" className="ai4s-zotero-new-collection" onClick={() => setCreatingCollection(true)}><LibraryControlIcon name="plus" />{copy.newCollection}</button>}</div>
       </aside>
-      <main className="ai4s-zotero-list-pane" hidden={compact && (collectionsOpen || !!state.selectedKey)}>
-        <div className="ai4s-zotero-browse-head">{compact ? <button ref={collectionsButton} type="button" className="ai4s-zotero-collections-trigger" aria-label={copy.showCollections} title={copy.showCollections} aria-controls={collectionsId} aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(true)}><LibraryControlIcon name="panel" /><span>{copy.collections}</span></button> : null}<nav ref={breadcrumbRef} className="ai4s-zotero-breadcrumbs" aria-label={copy.collectionPath}><button type="button" aria-current={!state.collectionKey ? 'page' : undefined} onClick={() => selectCollection('')}><LibraryControlIcon name="library" /><span>{copy.myLibrary}</span></button>{path.map((collection, index) => <span className="ai4s-zotero-crumb" key={collection.key}><span aria-hidden="true">/</span><button type="button" title={collection.name} aria-current={index === path.length - 1 ? 'page' : undefined} onClick={() => selectCollection(collection.key)}>{collection.name}</button></span>)}</nav><span className="ai4s-zotero-total">{format(copy.itemCount, { count: state.total.toLocaleString() })}</span></div>
+      <main className="ai4s-zotero-list-pane" hidden={collectionDrawerOpen}>
+        <div className="ai4s-zotero-browse-head">{compact && !wide ? <button ref={collectionsButton} type="button" className="ai4s-zotero-collections-trigger" aria-label={copy.showCollections} title={copy.showCollections} aria-controls={collectionsId} aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(true)}><LibraryControlIcon name="panel" /><span>{copy.collections}</span></button> : null}<nav ref={breadcrumbRef} className="ai4s-zotero-breadcrumbs" aria-label={copy.collectionPath}><button type="button" aria-current={!state.collectionKey ? 'page' : undefined} onClick={() => selectCollection('')}><LibraryControlIcon name="library" /><span>{copy.myLibrary}</span></button>{path.map((collection, index) => <span className="ai4s-zotero-crumb" key={collection.key}><span aria-hidden="true">/</span><button type="button" title={collection.name} aria-current={index === path.length - 1 ? 'page' : undefined} onClick={() => selectCollection(collection.key)}>{collection.name}</button></span>)}</nav><span className="ai4s-zotero-total">{format(copy.itemCount, { count: state.total.toLocaleString() })}</span></div>
         <form className="ai4s-zotero-search" onSubmit={(event) => { event.preventDefault(); submitSearch() }}><LibraryControlIcon name="search" /><input ref={searchRef} type="search" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={state.collectionKey ? format(copy.searchCollection, { name: path.at(-1)?.name ?? copy.collections }) : copy.search} aria-label={copy.search} />{draft || state.query ? <button type="button" className="ai4s-zotero-clear-search" aria-label={copy.clearSearch} title={copy.clearSearch} onClick={clearSearch}><LibraryControlIcon name="close" /></button> : null}<button type="submit" aria-label={copy.search} title={copy.search}><LibraryControlIcon name="enter" /></button></form>
         {state.query ? <div className="ai4s-zotero-search-summary" role="status"><span>{format(copy.searchResults, { query: state.query })}</span><button type="button" onClick={clearSearch}>{copy.clearSearch}</button></div> : null}
+        <label className="ai4s-reading-filter">{copy.readingStatus}<select aria-label={copy.readingStatus} value={state.readingFilter || 'all'} onChange={event => { void controller.filterReading(event.target.value as ReadingFilter) }}><option value="all">{copy.readingAll}</option>{READING_STATES.map(value => <option key={value} value={value}>{readingLabel(copy, value)}</option>)}</select></label>
         <div className="ai4s-zotero-column-head" aria-hidden="true"><span /><span>{copy.itemTitle}</span><span className="ai4s-zotero-item-year">{copy.itemYear}</span><span className="ai4s-zotero-item-venue">{copy.itemVenue}</span><span>{copy.itemFile}</span></div>
         {state.error && state.connection.connected ? <p className="ai4s-zotero-inline-error" role="alert">{state.error}</p> : null}
-        <div ref={listRef} className="ai4s-zotero-items" aria-busy={state.itemsLoading}>{state.items.length ? state.items.map((item) => <ItemRow key={item.key} item={item} selected={state.selectedKey === item.key} onSelect={() => { void controller.selectItem(item.key, true) }} />) : <div className="ai4s-zotero-empty">{state.itemsLoading || state.status === 'loading' ? copy.loading : copy.noItems}</div>}</div>
+        <div ref={listRef} className="ai4s-zotero-items" aria-busy={state.itemsLoading}>{state.items.length ? state.items.map((item) => <ItemRow copy={copy} key={item.key} item={item} selected={state.selectedKey === item.key} onSelect={() => { void controller.selectItem(item.key, true) }} />) : <div className="ai4s-zotero-empty">{state.itemsLoading || state.status === 'loading' ? copy.loading : copy.noItems}</div>}</div>
         <footer className="ai4s-zotero-pagination"><span className="ai4s-zotero-range" role="status">{state.itemsLoading ? copy.loading : format(copy.itemRange, { start: state.items.length ? state.offset + 1 : 0, end: state.offset + state.items.length, total: state.total.toLocaleString() })}</span><div><button type="button" disabled={!canPrevious} onClick={() => { void controller.previous() }}>‹ {copy.previous}</button><span>{format(copy.page, { count: page })}</span><button type="button" disabled={!canNext} onClick={() => { void controller.next() }}>{copy.next} ›</button></div></footer>
       </main>
-      {state.selectedKey ? <aside className="ai4s-zotero-detail" aria-label={copy.details} hidden={compact && collectionsOpen}>
-        <header className="ai4s-zotero-detail-head"><span>{copy.details}</span><button ref={detailCloseButton} type="button" className="ai4s-zotero-detail-close" aria-label={copy.closeDetails} title={copy.closeDetails} onClick={closeDetails}><LibraryControlIcon name="close" /></button></header>
-        {state.detailLoading ? <div className="ai4s-zotero-empty">{copy.loading}</div> : selected ? <>
-          <div className="ai4s-zotero-detail-actions"><button type="button" onClick={openInZotero}>{copy.open}</button><button type="button" onClick={() => { void copyCitation() }}>{copyState ? copy.copied : copy.copy}</button><DetailEvidence copy={copy} detail={selected} onAdd={addEvidence} onSend={sendEvidence} /></div>
-          <h2>{selected.title}</h2><p className="ai4s-zotero-detail-meta">{metadata(selected)}</p>{selected.doi ? <p className="ai4s-zotero-doi">DOI: {selected.doi}</p> : null}
-          {selected.abstract ? <section><h3>{copy.abstract}</h3><p className="ai4s-zotero-abstract">{selected.abstract}</p></section> : null}
-          <section><div className="ai4s-zotero-section-heading"><h3>{copy.attachments}</h3><button type="button" className="ai4s-zotero-link-button" onClick={() => setView('reader')}>{copy.readerTab}</button></div>{selected.attachments.length ? <ul className="ai4s-zotero-attachments">{selected.attachments.map((attachment) => <li key={attachment.key}>{attachment.isPdf ? <button type="button" className="ai4s-zotero-attachment-button" onClick={() => { setPdfKey(attachment.key); setView('reader') }} title={copy.readPdf}><span className="is-pdf">PDF</span><span title={attachment.title}>{attachment.title}</span></button> : <><span>FILE</span><span title={attachment.title}>{attachment.title}</span></>}</li>)}</ul> : <p className="ai4s-zotero-muted">{copy.noFullText}</p>}</section>
-          <section><div className="ai4s-zotero-section-heading"><h3>{copy.tags}</h3>{selected.version !== undefined ? <button type="button" className="ai4s-zotero-link-button" disabled={writeBusy} onClick={saveTags}>{copy.saveTags}</button> : null}</div><input className="ai4s-zotero-inline-input" value={tagDraft} onChange={(event) => setTagDraft(event.target.value)} placeholder={copy.tagsPlaceholder} aria-label={copy.tags} /></section>
-          <section><div className="ai4s-zotero-section-heading"><h3>{copy.assignCollections}</h3>{selected.version !== undefined ? <button type="button" className="ai4s-zotero-link-button" disabled={writeBusy} onClick={saveCollections}>{copy.saveCollections}</button> : null}</div><div className="ai4s-zotero-collection-checks">{state.collections.map((collection) => <label key={collection.key}><input type="checkbox" checked={collectionDraft.includes(collection.key)} onChange={(event) => setCollectionDraft((current) => event.target.checked ? [...new Set([...current, collection.key])] : current.filter((key) => key !== collection.key))} />{collection.name}</label>)}</div></section>
-          <section><div className="ai4s-zotero-section-heading"><h3>{copy.notes.replace('{count}', String(selected.notes.length))}</h3></div>{selected.notes.length ? <ul className="ai4s-zotero-notes">{selected.notes.map((note) => <li key={note.key}>{editingNote === note.key ? <><ZoteroNoteEditor key={note.key} note={note.note} label={copy.editNote} onChange={setEditingNoteDraft} /><div><button type="button" onClick={() => saveNote(note.key, note.version, note.parentItem ?? selected.key)}>{copy.saveNote}</button><button type="button" onClick={() => setEditingNote(undefined)}>{copy.closePdf}</button></div></> : <><p>{plainText(note.note)}</p><div><button type="button" className="ai4s-zotero-link-button" onClick={() => { setEditingNote(note.key); setEditingNoteDraft(note.note) }}>{copy.editNote}</button>{note.version !== undefined ? <button type="button" className="ai4s-zotero-link-button" onClick={() => deleteNote(note.key, note.version, note.parentItem ?? selected.key)}>{copy.deleteNote}</button> : null}<button type="button" className="ai4s-zotero-link-button" onClick={() => addEvidence('note', `${selected.title} · ${note.title}`, plainText(note.note), note.key)}>{copy.addEvidence}</button></div></>}</li>)}</ul> : <p className="ai4s-zotero-muted">{copy.noNotes}</p>}<form className="ai4s-zotero-note-form" onSubmit={createNote}><textarea value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} placeholder={copy.notePlaceholder} aria-label={copy.newNote} /><button type="submit" disabled={writeBusy || !state.connection.writeAuthorized}>{copy.createNote}</button></form></section>
-        </> : <div className="ai4s-zotero-empty ai4s-zotero-detail-empty">{copy.selectHint}</div>}
-      </aside> : null}
     </div>}
+    </div>
+      {detailOpen ? <ZoteroDetailDialog key={state.selectedKey} label={copy.details} closeLabel={copy.closeDetails} onClose={closeDetails}>
+        {writeMessage ? <p className="ai4s-zotero-write-message" role="status">{writeMessage}</p> : null}
+        {state.error ? <p className="ai4s-zotero-inline-error" role="alert">{state.error}</p> : null}
+        {state.detailLoading ? <div className="ai4s-zotero-empty">{copy.loading}</div> : selected ? <>
+          <h2>{selected.title}</h2>
+          <p className="ai4s-zotero-authors">{selected.creators.join('; ')}</p>
+          <p className="ai4s-zotero-detail-meta">{[selected.venue, selected.year].filter(Boolean).join(' · ')}</p>
+          <div className="ai4s-zotero-metadata-strip">
+            <label className="ai4s-reading-control">{copy.readingStatus}<select aria-label={copy.readingStatus} disabled={writeBusy || selected.version === undefined} value={readingState(selected.tags)} onChange={event => changeReading(event.target.value as ReadingState)}>{READING_STATES.map(value => <option key={value} value={value}>{readingLabel(copy, value)}</option>)}</select></label>
+          <details className="ai4s-zotero-compact-disclosure"><summary><LibraryControlIcon name="folder" /><span className="ai4s-zotero-meta-preview">{selectedCollections[0]?.name || copy.assignCollections}</span>{selectedCollections.length > 1 ? <span>+{selectedCollections.length - 1}</span> : null}</summary><div className="ai4s-zotero-compact-content"><div className="ai4s-zotero-chip-list">{selectedCollections.length ? selectedCollections.map(collection => <button type="button" key={collection.key} onClick={() => selectCollection(collection.key)}><LibraryControlIcon name="folder" />{collection.name}</button>) : <span className="ai4s-zotero-muted">{copy.none}</span>}</div>
+            <details key={`${selected.key}-collections`} className="ai4s-zotero-edit-section"><summary>{copy.edit}</summary><div className="ai4s-zotero-collection-checks">{state.collections.map(collection => <label key={collection.key}><input type="checkbox" checked={collectionDraft.includes(collection.key)} onChange={event => setCollectionDraft(current => event.target.checked ? [...new Set([...current, collection.key])] : current.filter(key => key !== collection.key))} />{collection.name}</label>)}</div>{selected.version !== undefined ? <button type="button" className="ai4s-zotero-secondary-action" disabled={writeBusy} onClick={saveCollections}>{copy.saveCollections}</button> : null}</details>
+          </div></details>
+          <details className="ai4s-zotero-compact-disclosure"><summary><span>{copy.tags}</span><span className="ai4s-zotero-meta-preview">{selected.tags.slice(0, 2).join(' · ') || copy.none}</span>{selected.tags.length > 2 ? <span>+{selected.tags.length - 2}</span> : null}</summary><div className="ai4s-zotero-compact-content"><div className="ai4s-zotero-chip-list">{selected.tags.length ? selected.tags.map(tag => <span key={tag}>{tag}</span>) : <span className="ai4s-zotero-muted">{copy.none}</span>}</div>
+            <div className="ai4s-zotero-edit-section"><input className="ai4s-zotero-inline-input" value={tagDraft} onChange={event => setTagDraft(event.target.value)} placeholder={copy.tagsPlaceholder} aria-label={copy.tags} />{selected.version !== undefined ? <button type="button" className="ai4s-zotero-secondary-action" disabled={writeBusy} onClick={saveTags}>{copy.saveTags}</button> : null}</div>
+          </div></details>
+          </div>
+          <div className="ai4s-zotero-detail-actions">
+            {firstPdf ? <button type="button" className="ai4s-zotero-read-action" disabled={pdfBusy} title={onOpenPdf ? copy.openPdfTab : copy.readPdf} onClick={() => { void readPdf(firstPdf.key) }}><LibraryControlIcon name="paper" />{pdfBusy ? copy.openingPdf : copy.readPdf}<LibraryControlIcon name="external" /></button> : null}
+            {sendEvidence ? <button type="button" className="ai4s-zotero-ask-trigger" aria-expanded={askOpen} onClick={() => setAskOpen(open => !open)}><LibraryControlIcon name="ask" />{copy.askPaper}</button> : null}
+            <button type="button" onClick={() => { void copyCitation() }}><LibraryControlIcon name="copy" />{copyState ? copy.copied : copy.copy}</button>
+          </div>
+          {askOpen && sendEvidence ? <AskPaper copy={copy} detail={selected} onSend={sendEvidence} /> : null}
+          <div className="ai4s-zotero-detail-secondary"><DetailEvidence copy={copy} detail={selected} onAdd={addEvidence} onSend={sendEvidence} /><button type="button" className="ai4s-zotero-link-button" onClick={openInZotero}><LibraryControlIcon name="external" />{copy.open}</button></div>
+          <div className="ai4s-zotero-detail-resources">
+          <details className="ai4s-zotero-compact-disclosure"><summary>{copy.attachments}<span className="ai4s-zotero-meta-count">{selected.attachments.length}</span></summary><div className="ai4s-zotero-compact-content">{selected.attachments.length ? <ul className="ai4s-zotero-attachments">{selected.attachments.map(attachment => <li key={attachment.key}>{attachment.isPdf ? <button type="button" className="ai4s-zotero-attachment-button" disabled={pdfBusy} onClick={() => { void readPdf(attachment.key) }} title={onOpenPdf ? copy.openPdfTab : copy.readPdf}><span className="is-pdf">PDF</span><span title={attachment.filename || attachment.title}>{attachment.filename || attachment.title}</span><LibraryControlIcon name="external" /></button> : <><span>FILE</span><span title={attachment.title}>{attachment.title}</span></>}</li>)}</ul> : <p className="ai4s-zotero-muted">{copy.noFullText}</p>}</div></details>
+            <button type="button" className="ai4s-zotero-link-button" onClick={() => setView('reader')}>{copy.annotations} / {copy.fullText}</button>
+            {selected.doi ? <a href={`https://doi.org/${encodeURI(selected.doi)}`} title={selected.doi} target="_blank" rel="noopener noreferrer">DOI<LibraryControlIcon name="external" /></a> : null}
+            {selected.url && /^https?:\/\//i.test(selected.url) ? <a href={selected.url} title={selected.url} target="_blank" rel="noopener noreferrer">{copy.link}<LibraryControlIcon name="external" /></a> : null}
+          </div>
+          {selected.abstract ? <section><h3>{copy.abstract}</h3><p className="ai4s-zotero-abstract">{selected.abstract}</p></section> : null}
+          <details key={`${selected.key}-notes`} className="ai4s-zotero-note-section"><summary>{copy.notes.replace('{count}', String(selected.notes.length))}</summary>{selected.notes.length ? <ul className="ai4s-zotero-notes">{selected.notes.map((note) => <li key={note.key}>{editingNote === note.key ? <><ZoteroNoteEditor key={note.key} note={note.note} label={copy.editNote} onChange={setEditingNoteDraft} /><div><button type="button" onClick={() => saveNote(note.key, note.version, note.parentItem ?? selected.key)}>{copy.saveNote}</button><button type="button" onClick={() => setEditingNote(undefined)}>{copy.closePdf}</button></div></> : <><p>{plainText(note.note)}</p><div><button type="button" className="ai4s-zotero-link-button" onClick={() => { setEditingNote(note.key); setEditingNoteDraft(note.note) }}>{copy.editNote}</button>{note.version !== undefined ? <button type="button" className="ai4s-zotero-link-button" onClick={() => deleteNote(note.key, note.version, note.parentItem ?? selected.key)}>{copy.deleteNote}</button> : null}<button type="button" className="ai4s-zotero-link-button" onClick={() => addEvidence('note', `${selected.title} · ${note.title}`, plainText(note.note), note.key)}>{copy.addEvidence}</button></div></>}</li>)}</ul> : <p className="ai4s-zotero-muted">{copy.noNotes}</p>}<form className="ai4s-zotero-note-form" onSubmit={createNote}><textarea value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} placeholder={copy.notePlaceholder} aria-label={copy.newNote} /><button type="submit" disabled={writeBusy || !noteDraft.trim()}>{copy.createNote}</button></form></details>
+        </> : <div className="ai4s-zotero-empty ai4s-zotero-detail-empty">{copy.selectHint}</div>}
+      </ZoteroDetailDialog> : null}
   </section>
 }

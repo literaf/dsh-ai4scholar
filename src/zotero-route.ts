@@ -1,6 +1,8 @@
 import { findExistingPaper, importPaper, paperItemData } from './zotero-import.js'
 /** Authenticated bridge from the AI4Scholar workbench to Zotero's loopback Local API. */
 import type { Context } from '@deepseek-ai/cordis'
+import { credentialKey } from '@deepseek-ai/dsh-credentials'
+import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import { open } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
@@ -40,7 +42,7 @@ function fail(code: string, error: string, status = 400): Response {
   return answer({ ok: false, code, error }, status)
 }
 
-async function getFile(base: URL, key: string, signal: AbortSignal): Promise<Response> {
+async function getFile(base: URL, key: string, signal: AbortSignal, locationOnly = false): Promise<Response> {
   const response = await fetch(apiUrl(base, `/users/0/items/${encodeURIComponent(key)}/file`), {
     headers: { Accept: 'application/pdf, application/octet-stream', 'Zotero-API-Version': '3' },
     redirect: 'manual',
@@ -71,6 +73,10 @@ async function getFile(base: URL, key: string, signal: AbortSignal): Promise<Res
       await file.read(signature, 0, 5, 0)
       if (signature.toString('ascii') !== '%PDF-') throw new Error('Invalid PDF signature')
       signal.throwIfAborted()
+      if (locationOnly) {
+        await file.close()
+        return ok({ path })
+      }
       return new Response(Readable.toWeb(file.createReadStream({ start: 0, signal })) as ReadableStream<Uint8Array>, {
         headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(stat.size), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
       })
@@ -80,6 +86,10 @@ async function getFile(base: URL, key: string, signal: AbortSignal): Promise<Res
     }
   }
   if (!response.ok) throw new Error(`Zotero file request returned ${response.status}`)
+  if (locationOnly) {
+    await response.body?.cancel()
+    return ok({ path: null })
+  }
   return new Response(response.body, {
     status: 200,
     headers: {
@@ -126,6 +136,7 @@ async function authorize(base: URL, serverId: string, signal: AbortSignal): Prom
     signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
   })
   const text = await response.text().catch(() => '')
+  if (response.status === 403) throw new ZoteroRequestError(403, 'Zotero write access was denied', 'ZOTERO_WRITE_DENIED')
   if (!response.ok) {
     const detail = text.slice(0, 300)
     throw new ZoteroRequestError(response.status, `Zotero authorization returned ${response.status}${detail ? `: ${detail}` : ''}`, 'ZOTERO_WRITE_UNAUTHORIZED')
@@ -184,6 +195,16 @@ function collectionsField(body: Record<string, unknown>): string[] {
   }).filter((key, index, list) => list.indexOf(key) === index)
 }
 
+/** "Always Allow" keys per Zotero server id; one-time keys are never stored. */
+const WRITE_GRANTS = credentialKey('ai4scholar', 'zotero-write')
+type GrantStore = Pick<CredentialProvider, 'readRecord' | 'modifyRecord'>
+
+function storedGrants(record: CredentialRecord | undefined): Record<string, string> {
+  const grants = record?.kind === 'grant' ? (record.payload as { grants?: unknown } | null)?.grants : undefined
+  if (typeof grants !== 'object' || grants === null || Array.isArray(grants)) return {}
+  return Object.fromEntries(Object.entries(grants).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== ''))
+}
+
 export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL): void {
   let base: URL
   try {
@@ -195,6 +216,31 @@ export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL
   let writeKey: string | undefined
   let writeRemember = false
   let saveQueue: Promise<unknown> = Promise.resolve()
+  // Read lazily so the route still works, in memory only, without the credentials seam.
+  const grantStore = (): GrantStore | undefined => {
+    try {
+      const store = (ctx as unknown as { get?(name: string): unknown }).get?.('credentials') as Partial<GrantStore> | undefined
+      return typeof store?.readRecord === 'function' && typeof store.modifyRecord === 'function' ? store as GrantStore : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const restoreGrant = async (id: string): Promise<void> => {
+    if (writeKey !== undefined) return
+    try {
+      const key = storedGrants(await grantStore()?.readRecord(WRITE_GRANTS))[id]
+      if (key !== undefined && writeKey === undefined && serverId === id) { writeKey = key; writeRemember = true }
+    } catch { /* An unreadable store means Zotero asks again on the next write. */ }
+  }
+  const updateGrant = async (id: string, key: string | undefined, expected?: string): Promise<void> => {
+    try {
+      await grantStore()?.modifyRecord(WRITE_GRANTS, async (current) => {
+        const { [id]: previous, ...others } = storedGrants(current)
+        if (key === undefined && (previous === undefined || (expected !== undefined && previous !== expected))) return undefined
+        return { kind: 'grant', payload: { grants: key === undefined ? others : { ...others, [id]: key } } }
+      })
+    } catch { /* The in-memory grant still serves this session. */ }
+  }
   ctx.inject(['connection'], (child) => {
     const connection = child.get('connection') as Connection | undefined
     if (!connection?.fetch?.register) return
@@ -209,10 +255,11 @@ export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL
           if (action === 'status') {
             const value = await status(base, request.signal)
             if (value.serverId) {
-              if (serverId !== undefined && serverId !== value.serverId) writeKey = undefined
+              if (serverId !== undefined && serverId !== value.serverId) { writeKey = undefined; writeRemember = false }
               serverId = value.serverId
+              await restoreGrant(serverId)
             }
-            return ok({ ...value, writeAuthorized: writeKey !== undefined })
+            return ok({ ...value, writeAuthorized: writeKey !== undefined, writeRemembered: writeKey !== undefined && writeRemember })
           }
           if (action === 'collections') return ok(await listCollections(base, request.signal))
           if (action === 'items') {
@@ -235,10 +282,10 @@ export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL
             if (!ITEM_KEY.test(key)) throw new InputError('Invalid Zotero attachment key')
             return ok(await getFulltext(base, key, request.signal))
           }
-          if (action === 'file') {
+          if (action === 'file' || action === 'file-location') {
             const key = params.get('key') ?? ''
             if (!ITEM_KEY.test(key)) throw new InputError('Invalid Zotero attachment key')
-            return await getFile(base, key, request.signal)
+            return await getFile(base, key, request.signal, action === 'file-location')
           }
           if (request.method === 'POST' && action === 'match-paper') {
             const body = await bodyOf(request)
@@ -254,17 +301,25 @@ export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL
             const grant = await authorize(base, serverId, request.signal)
             writeKey = grant.key
             writeRemember = grant.remember
+            if (grant.remember) await updateGrant(serverId, grant.key)
             return ok({ authorized: true, remember: grant.remember })
           }
-          if (writeKey === undefined) throw new ZoteroRequestError(403, 'Authorize Zotero writes before changing the library', 'ZOTERO_WRITE_UNAUTHORIZED')
+          if (request.method === 'POST' && action === 'forget-authorization') {
+            writeKey = undefined
+            writeRemember = false
+            if (serverId !== undefined) await updateGrant(serverId, undefined)
+            return ok({ forgotten: true })
+          }
           if (serverId === undefined) {
             const value = await status(base, request.signal)
             serverId = value.serverId
           }
           if (!serverId) throw new ZoteroRequestError(503, 'Zotero did not expose a server id; update Zotero and try again')
+          await restoreGrant(serverId)
+          if (writeKey === undefined) throw new ZoteroRequestError(403, 'Authorize Zotero writes before changing the library', 'ZOTERO_WRITE_UNAUTHORIZED')
           const body = await bodyOf(request)
           const version = versionField(body)
-          const writeHeaders = { serverId, apiKey: writeKey, ...(version === undefined ? {} : { version }) }
+          const writeHeaders = { serverId, apiKey: writeKey, remembered: writeRemember, ...(version === undefined ? {} : { version }) }
           const write = async (method: 'POST' | 'PATCH' | 'DELETE', path: string, payload: unknown) => {
             // Reserve a single-use grant before the first await so concurrent
             // requests cannot reuse it. Zotero consumes it even on a conflict.
@@ -280,7 +335,11 @@ export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL
               }
               return result
             } catch (error) {
-              if (error instanceof ZoteroRequestError && error.status === 401 && writeKey === writeHeaders.apiKey) writeKey = undefined
+              if (error instanceof ZoteroRequestError && error.status === 401) {
+                // The key was revoked or removed in Zotero; drop the stored copy too.
+                if (writeKey === writeHeaders.apiKey) { writeKey = undefined; writeRemember = false }
+                if (writeHeaders.remembered) await updateGrant(writeHeaders.serverId, undefined, writeHeaders.apiKey)
+              }
               throw error
             }
           }

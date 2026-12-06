@@ -14,6 +14,8 @@ export interface ZoteroStatus {
   zoteroVersion?: string
   serverId?: string
   writeAuthorized?: boolean
+  /** The write key came from "Always Allow" and is kept in DSH's credential store. */
+  writeRemembered?: boolean
   message?: string
 }
 

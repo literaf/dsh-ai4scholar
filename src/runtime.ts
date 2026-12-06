@@ -154,6 +154,17 @@ export function requireIds(ids: readonly string[], name: string, max: number): s
   return cleaned
 }
 
+/** The shared web login expired; callers must not fall back to a differently billed key. */
+export class LoginExpiredError extends Error {
+  readonly code = 'LOGIN_EXPIRED'
+  constructor() { super('Ai4Scholar 登录已过期，请在 Ai4Scholar 设置中重新登录。') }
+}
+
+/** Match both {@link LoginExpiredError} and the account module's raw `LOGIN_EXPIRED`. */
+export function isLoginExpired(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'LOGIN_EXPIRED'
+}
+
 /**
  * Build the credential resolvers for one plugin instance.
  * @param ctx - plugin context; `credentials` is read lazily so the plugin

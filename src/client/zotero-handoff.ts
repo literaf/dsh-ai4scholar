@@ -3,6 +3,7 @@ import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 
 export interface ZoteroSidebar {
   openTab(kind: string): void
+  openResourceIn?(sessionId: string, address: string, options: { destination: 'sidebar' }): void
   isExpanded(): boolean
   toggleExpanded(): void
   mounted?: { getSnapshot(): string | undefined; subscribe?(listener: () => void): () => void }

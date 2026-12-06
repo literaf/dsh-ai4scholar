@@ -60,11 +60,11 @@ export function ReadingThemePicker({ t, theme, onChange, onOpen }: PropsLocale<'
   }, [open])
 
   return <div className="ai4s-theme-picker" ref={root}>
-    <button type="button" ref={trigger} className="ai4s-wb-button ai4s-theme-trigger"
-      aria-label={`${t('wsReadingTheme')} · ${t(current.label)}`} title={t(current.label)}
+    <button type="button" ref={trigger} className="ai4s-wb-icon-button ai4s-theme-trigger"
+      aria-label={`${t('wsReadingTheme')} · ${t(current.label)}`} title={`${t('wsReadingTheme')} · ${t(current.label)}`}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
       onClick={() => { if (open) close(); else { onOpen(); setOpen(true) } }}>
-      <span className="ai4s-theme-chip" aria-hidden="true" />{t('wsReadingTheme')}
+      <span className="ai4s-theme-chip" aria-hidden="true" />
     </button>
     {open && <section className="ai4s-theme-popover" id={id} role="dialog" aria-label={t('wsReadingTheme')}>
       <header><h2>{t('wsReadingTheme')}</h2><button type="button" className="ai4s-wb-icon-button" aria-label={t('wbClose')} onClick={() => close(true)}>
