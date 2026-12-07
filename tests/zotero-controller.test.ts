@@ -22,6 +22,32 @@ const detail: ZoteroItemDetail = {
 }
 
 describe('Zotero library controller', () => {
+  it('stops at the classified status while Zotero is closed and reloads once it answers', async () => {
+    const calls: string[] = []
+    let running = false
+    const fetcher: Fetcher = async <T>(action: string): Promise<T> => {
+      calls.push(action)
+      if (action === 'status') return (running ? { connected: true } : { connected: false, reason: 'not-running', message: 'fetch failed' }) as T
+      if (action === 'collections') return [] as T
+      if (action === 'items') return { items: [detail], total: 1, offset: 0, limit: 40 } as T
+      return detail as T
+    }
+    const controller = new ZoteroLibraryController(fetcher)
+    await controller.attach()
+    // The raw "fetch failed" is replaced by the reason; no library calls repeat it.
+    expect(controller.store.getSnapshot()).toMatchObject({ status: 'error', error: '', connection: { reason: 'not-running' } })
+    expect(calls).toEqual(['status'])
+    await controller.reconnect()
+    expect(calls).toEqual(['status', 'status'])
+    running = true
+    await controller.reconnect()
+    expect(controller.store.getSnapshot()).toMatchObject({ status: 'ready', total: 1, connection: { connected: true } })
+    // Once connected, the probe is a no-op.
+    const before = calls.length
+    await controller.reconnect()
+    expect(calls).toHaveLength(before)
+  })
+
   it.each([true, false])('refreshes write authorization after a mutation (success=%s)', async (success) => {
     let consumed = false
     const fetcher: Fetcher = async <T>(action: string): Promise<T> => {

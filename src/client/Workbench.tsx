@@ -30,6 +30,7 @@ import type { AssistantOutcome } from './assistant-handoff.js'
 import { PaperLibraryActions } from './PaperLibraryActions.js'
 import { ReadingThemePicker, useReadingTheme } from './ReadingThemePicker.js'
 import { Ai4ScholarLogo } from './Brand.js'
+import { AccountMenu } from './AccountMenu.js'
 
 export interface WorkbenchFace extends Ai4ScholarCardFace {
   hooks: Ai4ScholarCardFace['hooks'] & { workbench: CardStore<WorkbenchState> }
@@ -211,6 +212,13 @@ function zoteroCopy(t: Translate): ZoteroLibraryCopy {
     connected: t('wbZoteroConnected'),
     offline: t('wbZoteroOffline'),
     connectHint: t('wbZoteroConnectHint'),
+    notRunning: t('wbZoteroNotRunning'),
+    apiDisabled: t('wbZoteroApiDisabled'),
+    unsupported: t('wbZoteroUnsupported'),
+    openZoteroApp: t('wbZoteroOpenApp'),
+    openingZoteroApp: t('wbZoteroOpeningApp'),
+    launchFailed: t('wbZoteroLaunchFailed'),
+    reconnect: t('wbZoteroReconnect'),
     refresh: t('wbZoteroRefresh'),
     search: t('wbZoteroSearch'),
     clearSearch: t('wbZoteroClearSearch'),
@@ -741,6 +749,13 @@ export function Ai4ScholarWorkbench(props: Props) {
           <button type="button" aria-current={!settings && tab === 'sets' ? 'page' : undefined} onClick={() => navigate('sets')}>{t('wbZoteroSetsTab')}</button>
         </nav>
         <div className="ai4s-wb-header-actions">
+          <AccountMenu t={t} state={key} onOpen={() => setPopover(undefined)} actions={{
+            ...(props.loginAccount ? { loginAccount: props.loginAccount } : {}),
+            ...(props.cancelLogin ? { cancelLogin: props.cancelLogin } : {}),
+            ...(props.switchAccount ? { switchAccount: props.switchAccount } : {}),
+            ...(props.logoutAccount ? { logoutAccount: props.logoutAccount } : {}),
+            testKey: () => props.testKey(), showSettings,
+          }} />
           <ReadingThemePicker t={t} theme={readingTheme} onChange={setReadingTheme} onOpen={() => setPopover(undefined)} />
           {workspace ? <button type="button" ref={assistantButton} className="ai4s-wb-button ai4s-wb-assistant-trigger" aria-controls={`${id}-assistant`} aria-expanded={assistantVisible} onClick={() => setAssistantOpen(open => !open)}>
             <Icon name="assistant" size={16} />{t('wbAssistant')}

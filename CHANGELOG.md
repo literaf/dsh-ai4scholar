@@ -4,6 +4,21 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-07
+
+### Added
+- Put the Ai4Scholar login in the workbench header next to the reading theme button. Signed out it reads **Sign in** (or **Sign in again** after expiry) and starts the login directly, showing the code to match and the authorization link in a small popover. Signed in it shows the account initial; the popover lists the email and credits with refresh, switch account, manage devices and sign out. Every state links to the full account settings and API key. Hosts that cannot store logins keep the entry hidden.
+
+### Fixed
+- Explain why Zotero is unreachable instead of showing "Zotero unavailable" with a raw `fetch failed` or HTTP 403 message. The library now tells apart Zotero not running, Zotero 7+ with "Allow other applications on this computer to communicate with Zotero" turned off (with the exact setting path), and a Zotero version without the local API.
+- Add **Open Zotero** and **Reconnect** to that notice. Open Zotero starts Zotero through the operating system, and the library connects by itself once Zotero answers: it checks the local port every 4 seconds while the panel is visible and when the window regains focus.
+- Make **Open in Zotero** in paper details work in DSH Desktop. Desktop only opens http(s) links from plugin pages, so `zotero://` links were silently ignored; the host now hands the fixed `zotero://select` URL to the operating system (`open` on macOS, `rundll32` on Windows, `xdg-open` on Linux) without a shell.
+- Stop requesting collections and items while Zotero is unreachable, so the notice shows one reason instead of repeated network errors.
+
+### Validation and limits
+- Type-checking, the full build and 361 tests pass with the published-host compatibility root (2 skipped). New tests cover the three disconnection reasons, the early stop, the reconnect probe, the launch command, item-key validation and the header account menu in each login state.
+- In the real DSH Desktop with Zotero closed: the notice reads "没有检测到 Zotero…", **打开 Zotero** launched Zotero 10.0.9, and the library connected by itself about 10 seconds later with 2,182 papers. **在 Zotero 中打开** selected the paper in Zotero. With an expired login the header read **重新登录**; clicking it showed the code, and after authorizing on the website the header switched to the account initial with credits in the popover. The "local API turned off" message was checked with mocked responses only, and the Windows and Linux launch commands were not run on those systems.
+
 ## [0.8.1] - 2026-12-06
 
 ### Changed

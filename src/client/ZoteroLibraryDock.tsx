@@ -4,7 +4,7 @@ import { ZoteroDetailDialog } from './ZoteroDetailDialog.js'
 import { ResearchSetsPane } from './ResearchSetsPane.js'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
-import type { ZoteroCollection, ZoteroItemDetail, ZoteroItemSummary } from '../shared/zotero.js'
+import type { ZoteroCollection, ZoteroItemDetail, ZoteroItemSummary, ZoteroStatus } from '../shared/zotero.js'
 import { zoteroFileUrl } from '../shared/zotero.js'
 import { ZoteroRouteError } from './zotero-controller.js'
 import type { ZoteroLibraryController } from './zotero-controller.js'
@@ -24,6 +24,13 @@ export interface ZoteroLibraryCopy {
   connected: string
   offline: string
   connectHint: string
+  notRunning: string
+  apiDisabled: string
+  unsupported: string
+  openZoteroApp: string
+  openingZoteroApp: string
+  launchFailed: string
+  reconnect: string
   refresh: string
   search: string
   clearSearch: string
@@ -259,6 +266,28 @@ function CollectionRows({ nodes, ...props }: CollectionRowsProps) {
   return <>{nodes.map(node => <CollectionBranch key={node.collection.key} node={node} {...props} />)}</>
 }
 
+function launchError(copy: ZoteroLibraryCopy, error: unknown): string {
+  return error instanceof ZoteroRouteError && error.code === 'ZOTERO_LAUNCH_FAILED' ? copy.launchFailed : error instanceof Error ? error.message : String(error)
+}
+
+/** Explains why Zotero is unreachable and offers the fix that applies. */
+function ConnectHint({ copy, reason, error, onOpen, onRetry }: { copy: ZoteroLibraryCopy; reason: ZoteroStatus['reason']; error: string; onOpen(): Promise<void>; onRetry(): void }) {
+  const [opening, setOpening] = useState(false)
+  const [openError, setOpenError] = useState('')
+  const message = reason === 'not-running' ? copy.notRunning : reason === 'api-disabled' ? copy.apiDisabled : reason === 'unsupported' ? copy.unsupported : error || copy.connectHint
+  const openZotero = (): void => {
+    setOpening(true); setOpenError('')
+    onOpen().catch((cause: unknown) => setOpenError(launchError(copy, cause))).finally(() => setOpening(false))
+  }
+  return <div className="ai4s-zotero-connect-hint" role="status">
+    <p>{openError || message}</p>
+    <div className="ai4s-zotero-connect-actions">
+      {reason === 'not-running' || reason === 'api-disabled' ? <button type="button" className="ai4s-zotero-secondary-action" disabled={opening} onClick={openZotero}>{opening ? copy.openingZoteroApp : copy.openZoteroApp}</button> : null}
+      <button type="button" className="ai4s-zotero-link-button" onClick={onRetry}>{copy.reconnect}</button>
+    </div>
+  </div>
+}
+
 function readingLabel(copy: ZoteroLibraryCopy, state: ReadingState): string {
   return state === 'read' ? copy.readingDone : state === 'reading' ? copy.readingActive : copy.readingUnread
 }
@@ -399,6 +428,16 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
     controller.clearSelection()
   }
   useEffect(() => { void controller.attach(); researchSets.attach() }, [controller, researchSets])
+  // While Zotero is unreachable, probe the loopback port so the library
+  // connects by itself once the user opens Zotero or enables its local API.
+  const disconnected = state.status === 'error' && !state.connection.connected
+  useEffect(() => {
+    if (!disconnected) return
+    const probe = (): void => { if (document.visibilityState !== 'hidden') void controller.reconnect() }
+    const timer = setInterval(probe, 4_000)
+    window.addEventListener('focus', probe)
+    return () => { clearInterval(timer); window.removeEventListener('focus', probe) }
+  }, [controller, disconnected])
   useEffect(() => {
     const element = panelRef.current
     if (!compact || !element) return
@@ -484,7 +523,7 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
   }
   const openInZotero = (): void => {
     if (!selected) return
-    window.open(`zotero://select/library/items/${encodeURIComponent(selected.key)}`, '_blank', 'noopener,noreferrer')
+    void controller.openZotero(selected.key).catch((error: unknown) => setWriteMessage(launchError(copy, error)))
   }
   const addEvidence = (kind: ResearchEvidenceKind, title: string, text: string, sourceKey: string, pageLabel?: string): void => {
     researchSets.add({ kind, title, text, sourceKey, ...(pageLabel ? { pageLabel } : {}) })
@@ -551,7 +590,7 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
       {compact ? navigationBar : <div className="ai4s-zotero-heading"><span className="ai4s-zotero-mark">Z</span><div><small>{copy.eyebrow}</small><h1>{copy.title}</h1></div></div>}
       <div className="ai4s-zotero-head-actions"><span className={`ai4s-zotero-status${state.connection.connected ? ' is-connected' : ''}`} title={state.connection.connected ? copy.connected : copy.offline}><i /><span>{state.connection.connected ? copy.connected : copy.offline}</span></span><button type="button" className="ai4s-zotero-refresh" onClick={() => { void controller.refresh() }} aria-label={copy.refresh} title={copy.refresh} disabled={state.status === 'loading' || state.itemsLoading}><LibraryControlIcon name="refresh" /></button></div>
     </header> : null}
-    {view !== 'sets' && !state.connection.connected && state.status !== 'loading' ? <p className="ai4s-zotero-connect-hint" role="status">{state.error || copy.connectHint}</p> : null}
+    {view !== 'sets' && !state.connection.connected && state.status !== 'loading' ? <ConnectHint copy={copy} reason={state.connection.reason} error={state.error} onOpen={() => controller.openZotero()} onRetry={() => { void controller.refresh() }} /> : null}
     {!compact ? navigationBar : null}
     {!showNavigation && view === 'reader' ? <button className="ai4s-zotero-back" type="button" onClick={() => setView('library')}>← {copy.libraryTab}</button> : null}
     {writeMessage && !detailOpen ? <p className="ai4s-zotero-write-message" role="status">{writeMessage}</p> : null}

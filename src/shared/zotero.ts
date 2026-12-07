@@ -16,6 +16,12 @@ export interface ZoteroStatus {
   writeAuthorized?: boolean
   /** The write key came from "Always Allow" and is kept in DSH's credential store. */
   writeRemembered?: boolean
+  /**
+   * Why Zotero is unreachable: `not-running` (nothing answers on the port),
+   * `api-disabled` (Zotero 7+ with "allow other applications" off) or
+   * `unsupported` (an older Zotero without the local API).
+   */
+  reason?: 'not-running' | 'api-disabled' | 'unsupported' | 'error'
   message?: string
 }
 

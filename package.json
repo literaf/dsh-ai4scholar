@@ -1,6 +1,6 @@
 {
   "name": "dsh-ai4scholar",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "AI4Scholar for DeepSeek Harness: 47 native research tools, natural-language /ai4s-* commands, papers, scholars, patents, full text, references and scientific figures. Powered by ai4scholar.net.",
   "type": "module",
   "license": "AGPL-3.0-only",

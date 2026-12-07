@@ -85,6 +85,26 @@ ${selectors.map(selector => `body[data-ds-dark-theme] ${selector}`).join(',')}{$
 .ai4s-theme-picker{display:flex;align-items:center}
 .ai4s-wb-shell .ai4s-wb-header-actions .ai4s-theme-trigger{width:36px;height:36px;border:1px solid var(--wb-border);border-radius:12px;background:var(--wb-bg)}
 .ai4s-wb-home .ai4s-wb-header-actions .ai4s-theme-trigger{background:transparent;border-color:var(--ws-edge)}
+.ai4s-account-menu{display:flex;align-items:center}
+.ai4s-wb-shell .ai4s-wb-header-actions .ai4s-account-trigger{gap:7px;white-space:nowrap}
+.ai4s-wb-shell .ai4s-wb-header-actions .ai4s-account-trigger.is-signed-in{width:36px;height:36px;border:1px solid var(--wb-border);border-radius:12px;background:var(--wb-bg)}
+.ai4s-wb-home .ai4s-wb-header-actions .ai4s-account-trigger{background:transparent;border-color:var(--ws-edge)}
+.ai4s-account-avatar{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ws-accent,var(--wb-text));color:var(--wb-bg);font-size:12px;font-weight:600;line-height:1}
+.ai4s-account-dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--ws-accent,var(--wb-text))}
+.ai4s-account-dot[data-state=expired]{background:#d7a03b}
+.ai4s-account-dot[data-state=pending]{background:#d7a03b;animation:ai4s-zotero-pulse 1s infinite}
+.ai4s-account-popover{width:288px}
+.ai4s-account-popover p{margin:0 3px 8px}
+.ai4s-account-email{font-size:13px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai4s-account-hint{font-size:12px;line-height:1.6;color:var(--wb-muted)}
+.ai4s-account-hint.is-error{color:#c44949}
+.ai4s-account-code{font:600 20px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em}
+.ai4s-account-actions{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.ai4s-account-actions .ai4s-wb-button{min-height:30px;font-size:12px;text-decoration:none}
+.ai4s-account-link{display:block;margin:0 3px 6px;font-size:12px;color:var(--ws-accent,var(--wb-text));text-decoration:none}
+.ai4s-account-signout,.ai4s-account-settings{display:block;width:100%;padding:8px 3px 0;border:0;border-top:1px solid var(--wb-rule);background:transparent;color:var(--wb-muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.ai4s-account-signout{margin-top:4px;padding-bottom:8px}
+.ai4s-account-signout:hover,.ai4s-account-settings:hover{color:var(--wb-text)}
 .ai4s-theme-chip{width:16px;height:16px;border-radius:50%;border:1px solid var(--wb-border);background:linear-gradient(135deg,var(--wb-bg) 50%,var(--ws-accent) 50%)}
 .ai4s-theme-popover{position:absolute;z-index:50;top:calc(100% + 9px);right:0;width:264px;max-width:calc(100cqw - 36px);padding:12px;border:1px solid var(--wb-border);border-radius:16px;background:var(--wb-bg);color:var(--wb-text);box-shadow:0 8px 30px #00000020}
 .ai4s-theme-popover>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px;padding-left:3px}

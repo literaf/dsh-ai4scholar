@@ -95,6 +95,7 @@ const initialState: ZoteroLibraryState = {
 export class ZoteroLibraryController {
   readonly store = createCardStore<ZoteroLibraryState>(initialState)
   private attached = false
+  private probing = false
   private generation = 0
   private active: AbortController | undefined
   private detailGeneration = 0
@@ -128,10 +129,15 @@ export class ZoteroLibraryController {
     const { signal, generation } = this.begin()
     this.patch({ status: 'loading', collectionsLoading: true, itemsLoading: true, error: '' })
     try {
-      const [connection, collections] = await Promise.all([
-        this.fetcher<ZoteroStatus>('status', {}, signal),
-        this.fetcher<ZoteroCollection[]>('collections', {}, signal),
-      ])
+      const connection = await this.fetcher<ZoteroStatus>('status', {}, signal)
+      if (generation !== this.generation) return
+      // Without a reachable Zotero the library calls only repeat the same
+      // network error, so report the classified status instead.
+      if (!connection.connected) {
+        this.patch({ connection, collections: [], items: [], total: 0, status: 'error', collectionsLoading: false, itemsLoading: false, error: connection.reason && connection.reason !== 'error' ? '' : connection.message ?? 'Zotero is not available' })
+        return
+      }
+      const collections = await this.fetcher<ZoteroCollection[]>('collections', {}, signal)
       if (generation !== this.generation) return
       this.patch({ connection, collections, collectionsLoading: false })
       await this.loadItems(signal, generation)
@@ -146,6 +152,28 @@ export class ZoteroLibraryController {
       if (signal.aborted || generation !== this.generation) return
       this.patch({ status: 'error', collectionsLoading: false, itemsLoading: false, error: error instanceof Error ? error.message : String(error) })
     }
+  }
+
+  /** Ask the host to start Zotero, optionally selecting one item; DSH blocks zotero:// links in the page. */
+  async openZotero(key?: string): Promise<void> {
+    await mutateZoteroRoute('POST', 'open-zotero', key === undefined ? {} : { key })
+  }
+
+  /**
+   * Cheap reconnection probe while Zotero is unreachable: reload the library
+   * once Zotero answers, otherwise only update the reason shown to the user.
+   */
+  async reconnect(): Promise<void> {
+    if (this.probing || this.state.connection.connected || this.state.status === 'loading') return
+    this.probing = true
+    try {
+      const connection = await this.fetcher<ZoteroStatus>('status', {}, AbortSignal.timeout(5_000))
+      // A manual refresh may have started or finished while the probe waited.
+      const latest = this.store.getSnapshot()
+      if (latest.connection.connected || latest.status === 'loading') return
+      if (connection.connected) await this.refresh()
+      else if (connection.reason !== this.state.connection.reason) this.patch({ connection })
+    } catch { /* The next probe retries. */ } finally { this.probing = false }
   }
 
   async selectCollection(collectionKey: string): Promise<void> {

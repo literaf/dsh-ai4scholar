@@ -68,7 +68,7 @@ export function ResearchOverview({ workspace, history, t, sourceLabel, onSearch,
           </button>
         </li>)}</ul>
           : <div className="ai4s-home-empty ai4s-reading-empty"><PaperMark stacked /><div><p>{t('wsReadingEmpty')}</p><button type="button" onClick={() => onNavigate('library')}>{t('wsBrowseLibrary')} <ForwardIcon /></button></div></div>}
-        <div className="ai4s-library-status"><span className={library.connection.connected ? 'is-connected' : ''} />{library.status === 'loading' ? t('wbZoteroLoading') : library.connection.connected ? t('wsLibraryReady', { count: library.collections.length }) : t('wbZoteroConnectHint')}</div>
+        <div className="ai4s-library-status"><span className={library.connection.connected ? 'is-connected' : ''} />{library.status === 'loading' ? t('wbZoteroLoading') : library.connection.connected ? t('wsLibraryReady', { count: library.collections.length }) : t(library.connection.reason === 'not-running' ? 'wbZoteroNotRunning' : library.connection.reason === 'api-disabled' ? 'wbZoteroApiDisabled' : library.connection.reason === 'unsupported' ? 'wbZoteroUnsupported' : 'wbZoteroConnectHint')}</div>
       </article>
       <article className="ai4s-recent-card ai4s-research-card">
         <header><HomeIcon kind="sets" /><h3>{t('wbZoteroSetsTab')}</h3><button type="button" onClick={() => onNavigate('sets')} aria-label={t('wbZoteroSetsTab')} title={t('wbZoteroSetsTab')}><ForwardIcon /></button></header>

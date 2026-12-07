@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyZoteroRoute } from '../src/zotero-route.js'
+import { applyZoteroRoute, launchZotero } from '../src/zotero-route.js'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -106,7 +106,35 @@ describe('standalone Zotero route', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('connection refused') }))
 
     const response = await route.fetch(new Request('http://dsh.local/api/ai4scholar/zotero?action=status'))
-    await expect(response.json()).resolves.toMatchObject({ ok: true, value: { connected: false, message: 'connection refused' } })
+    await expect(response.json()).resolves.toMatchObject({ ok: true, value: { connected: false, reason: 'not-running', message: 'connection refused' } })
+  })
+
+  it('launches Zotero through a fixed OS command and reports a missing install', async () => {
+    const run = vi.fn((_command: string, _args: string[], _options: object, done: (error: Error | null) => void) => { done(null) })
+    await launchZotero('zotero://select/library/items/ITEM0001', run as never)
+    const [command, args] = run.mock.calls[0]!
+    // No shell is involved; the URL is a single argument.
+    expect(command).toBe(process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'rundll32' : 'xdg-open')
+    expect(args.at(-1)).toBe('zotero://select/library/items/ITEM0001')
+    run.mockImplementationOnce((_c, _a, _o, done) => { done(new Error('no handler')) })
+    await expect(launchZotero('zotero://select/library', run as never)).rejects.toMatchObject({ code: 'ZOTERO_LAUNCH_FAILED' })
+  })
+
+  it('rejects an invalid item key before launching Zotero', async () => {
+    const { route } = routeFixture()
+    const response = await route.fetch(new Request('http://dsh.local/api/ai4scholar/zotero?action=open-zotero', { method: 'POST', body: JSON.stringify({ key: '../../etc' }) }))
+    expect(response.status).toBe(400)
+  })
+
+  it.each([
+    [403, 'Local API is not enabled', 'api-disabled'],
+    [404, 'No endpoint found', 'unsupported'],
+    [500, 'Internal error', 'error'],
+  ])('classifies HTTP %i from Zotero as %s', async (status, body, reason) => {
+    const { route } = routeFixture()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status })))
+    const response = await route.fetch(new Request('http://dsh.local/api/ai4scholar/zotero?action=status'))
+    await expect(response.json()).resolves.toMatchObject({ ok: true, value: { connected: false, reason } })
   })
 
   it('returns notes, PDF annotations and extracted full text for an item', async () => {

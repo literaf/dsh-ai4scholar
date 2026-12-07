@@ -3,6 +3,7 @@ import { findExistingPaper, importPaper, paperItemData } from './zotero-import.j
 import type { Context } from '@deepseek-ai/cordis'
 import { credentialKey } from '@deepseek-ai/dsh-credentials'
 import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials'
+import { execFile } from 'node:child_process'
 import { open } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
@@ -109,7 +110,12 @@ async function status(base: URL, signal: AbortSignal): Promise<ZoteroStatus> {
       cache: 'no-store',
       signal: AbortSignal.any([signal, AbortSignal.timeout(3_000)]),
     })
-    if (!response.ok) return { connected: false, message: `Zotero returned HTTP ${response.status}` }
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => '')).slice(0, 200)
+      // Zotero 7+ answers 403 while "allow other applications" is off; Zotero 6 has no /api endpoint.
+      const reason = response.status === 403 && /not enabled/i.test(detail) ? 'api-disabled' : response.status === 404 ? 'unsupported' : 'error'
+      return { connected: false, reason, message: `Zotero returned HTTP ${response.status}${detail ? `: ${detail}` : ''}` }
+    }
     return {
       connected: true,
       ...(response.headers.get('zotero-api-version') ? { apiVersion: response.headers.get('zotero-api-version')! } : {}),
@@ -117,8 +123,25 @@ async function status(base: URL, signal: AbortSignal): Promise<ZoteroStatus> {
       ...(response.headers.get('zotero-server-id') ? { serverId: response.headers.get('zotero-server-id')! } : {}),
     }
   } catch (error) {
-    return { connected: false, message: error instanceof Error ? error.message : 'Zotero is unavailable' }
+    // A refused connection or timeout on the loopback port means Zotero is not running.
+    return { connected: false, reason: signal.aborted ? 'error' : 'not-running', message: error instanceof Error ? error.message : 'Zotero is unavailable' }
   }
+}
+
+/**
+ * Hand a fixed `zotero://` URL to the operating system, which starts Zotero
+ * or brings it forward. Runs on the host, the machine whose loopback API we read.
+ */
+export function launchZotero(url: string, run: typeof execFile = execFile): Promise<void> {
+  const [command, args] = process.platform === 'darwin' ? ['open', [url]]
+    : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+      : ['xdg-open', [url]]
+  return new Promise((resolve, reject) => {
+    run(command, args, { timeout: 10_000, windowsHide: true }, (error) => {
+      if (error) reject(new ZoteroRequestError(503, 'Zotero could not be opened. Install Zotero 7 or later, or start it manually.', 'ZOTERO_LAUNCH_FAILED'))
+      else resolve()
+    })
+  })
 }
 
 async function authorize(base: URL, serverId: string, signal: AbortSignal): Promise<{ authorized: true; key: string; remember: boolean }> {
@@ -286,6 +309,15 @@ export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL
             const key = params.get('key') ?? ''
             if (!ITEM_KEY.test(key)) throw new InputError('Invalid Zotero attachment key')
             return await getFile(base, key, request.signal, action === 'file-location')
+          }
+          if (request.method === 'POST' && action === 'open-zotero') {
+            // The desktop renderer only opens http(s) links, so the host launches
+            // Zotero. Only a validated item key reaches the fixed URL.
+            const body = await bodyOf(request)
+            const key = stringField(body, 'key', false)
+            if (key !== undefined && !ITEM_KEY.test(key)) throw new InputError('Invalid Zotero item key')
+            await launchZotero(key === undefined ? 'zotero://select/library' : `zotero://select/library/items/${key}`)
+            return ok({ launched: true })
           }
           if (request.method === 'POST' && action === 'match-paper') {
             const body = await bodyOf(request)
