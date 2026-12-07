@@ -6,9 +6,9 @@ English | [中文](README_CN.md)
 
 [![npm](https://img.shields.io/npm/v/dsh-ai4scholar?label=npm)](https://www.npmjs.com/package/dsh-ai4scholar) [![CI](https://github.com/literaf/dsh-ai4scholar/actions/workflows/ci.yml/badge.svg)](https://github.com/literaf/dsh-ai4scholar/actions/workflows/ci.yml) [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-blue)](https://github.com/topics/dsh-plugin) [![license](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 
-**Search literature, read papers, follow citations, and create scientific figures inside DeepSeek Harness.** A sidebar workspace for direct searches, plus **47 native tools** for your chat model. Data services are provided by [ai4scholar.net](https://ai4scholar.net?src=dsh_ai4scholar).
+**Search literature, manage your local Zotero library, read papers, follow citations, and create scientific figures inside DeepSeek Harness.** A sidebar workspace for direct searches, a literature panel connected to your local Zotero, plus **47 native tools** for your chat model (including 4 local Zotero tools). Data services are provided by [ai4scholar.net](https://ai4scholar.net?src=dsh_ai4scholar).
 
-[Install](#install-and-get-started) · [Slash commands](#slash-commands) · [Sources and costs](#sources-and-costs) · [Settings](#settings) · [Commercial licensing](COMMERCIAL-LICENSE.md)
+[Install](#install-and-get-started) · [Connect Zotero](#connect-your-local-zotero-library) · [Slash commands](#slash-commands) · [Sources and costs](#sources-and-costs) · [Settings](#settings) · [Commercial licensing](COMMERCIAL-LICENSE.md)
 
 ![Current Ai4Scholar workspace in Harness: live arXiv results on the left and the selected paper on the right](https://raw.githubusercontent.com/literaf/dsh-ai4scholar/main/docs/workbench-en.png)
 
@@ -20,17 +20,19 @@ English | [中文](README_CN.md)
 |---|---|
 | Find papers | Semantic Scholar, PubMed, Google Scholar, Chinese literature, and arXiv; request multiple sources in chat to search and deduplicate together |
 | Read and follow evidence | Full-text excerpts, accessible PDF text in slices, paper and author details, references, incoming citations, and related papers |
+| Manage your local library | Connect to Zotero on your computer: browse collections, search, read PDFs and annotations, edit notes, tags and collections, track reading status, and save search results to Zotero with duplicate checks |
+| Gather research material | Collect papers, notes, annotations and full-text excerpts in research sets, then add them to the conversation draft |
 | Find patents and preprints | Google Patents search; browse bioRxiv / medRxiv by subject and date window |
 | Write and illustrate | Add references to prose, format known-paper citations, and generate or edit figures with Seedream 5.5, GPT Image, and Nano Banana models |
-| Set your defaults | Shared API key, per-source result counts, abstract and full-text lengths, drawing defaults, and credit receipts |
+| Set your defaults | Ai4Scholar account login (shared with PlotFig and Fulltext) or API key, per-source result counts, abstract and full-text lengths, drawing defaults, and credit receipts |
 
-## Two ways to work
+## Ways to work
 
 **Search directly in the sidebar.** Open **Ai4Scholar**, choose a source, enter a topic, and search. Browse results beside the selected paper, read its abstract or matching excerpt, and open source/full-text links. The workspace does not call a chat model; arXiv, bioRxiv, and medRxiv also need no AI4Scholar API key. Filters depend on the source, with distinct detail views for patents and excerpts.
 
 **Continue with the research assistant.** Open **Research assistant** from the workbench header. It carries the selected paper or research set and offers quick prompts and a small composer. Text is added to the current native DSH draft without automatic submission, and the assistant follows DSH's default model. Inside a conversation, use **Ask about this paper** in the Literature panel's paper details to add a question together with that paper's metadata and abstract to the draft.
 
-**Open your local literature.** Open **Literature** from the workbench or conversation header to reveal AI4Scholar's own session-scoped library panel. It connects directly to Zotero's loopback Local API, with collections, local paper search, metadata, abstracts, attachments and citation copying. Selecting a paper opens a centered detail dialog inside the library pane, with the full abstract and a fixed close button. Escape or clicking the backdrop returns to the same list position and search; narrow panes use a nearly full-width dialog. **Read PDF** opens a local attachment in a native DSH file tab while preserving the library selection and search. Hosts without this capability retain an embedded reader. **Reading status** filters Unread, Reading and Read across the current library scope. Confirmed detail changes persist as Zotero tags while preserving other tags; papers without status tags default to Unread. Automatic reading percentages are not available. **Excerpts** separates annotations from indexed text; paper questions prepare a draft, and editing controls expand on demand. You can collect paper, note, annotation and full-text evidence in session-scoped research sets and hand a set to the native assistant draft. The panel can create or edit notes, tags and collection membership; every library write is user-triggered and confirmed. Zotero asks for access on the first write; choose "Always Allow" and the grant is kept in DSH's local credential store, so restarts do not ask again. Workbench settings can forget it. No `dsh-zotero` or `dsh-plugin-zotero` companion is required; keep Zotero Desktop running and allow local applications to communicate with it. The conversation literature trail remains the place to audit sources used in the current turn. See the [panel validation record](docs/library-panel-2026-12-02.md) for what was tested.
+**Open your local literature.** Choose **My Library** in the workbench, or **Literature** in the conversation header, to open the panel connected to your local Zotero. See [Connect your local Zotero library](#connect-your-local-zotero-library) for setup and features.
 
 **Continue your research in chat.** Ask normally or choose a slash command below. Your model can chain searches, paper lookup, full-text reading, and citation follow-ups, keeping results in the conversation. Configure a chat model in Harness to use this workflow.
 
@@ -42,15 +44,42 @@ English | [中文](README_CN.md)
 /ai4s-draw Use Seedream 5.5 to draw a cell structure diagram with Chinese labels at 2K
 ```
 
+## Connect your local Zotero library
+
+The literature panel reads the Zotero library on your computer (not the zotero.org cloud). It needs no AI4Scholar account and no `dsh-zotero`, `dsh-plugin-zotero` or Zotero-side plugin.
+
+**One-time setup:**
+
+1. Install **Zotero 7 or later** for desktop and keep it running while you use the library.
+2. In Zotero, open **Settings → Advanced** and turn on **"Allow other applications on this computer to communicate with Zotero"**.
+
+**If it cannot connect,** the panel says why: Zotero is not running, the setting above is off, or the Zotero version is too old. **Open Zotero** starts Zotero, and the library connects by itself once Zotero is up; **Reconnect** retries right away.
+
+**What you can do:**
+
+- **Browse and search:** a collection tree and search by title, author or year; each paper takes two lines with title, year, item type, publication and authors.
+- **Read:** the detail dialog shows the full abstract, DOI and attachments. **Read PDF** opens the local attachment in a native DSH file tab, **Excerpts** separates PDF annotations from extracted text, and **Open in Zotero** selects the paper in Zotero.
+- **Reading status:** Unread, Reading and Read, stored as the Zotero tags `/unread`, `/reading` and `/read` and available as a filter. Papers without a status tag count as Unread; reading progress is not tracked.
+- **Edit the library:** create, edit and delete notes; change tags and collection membership; create collections.
+- **Save search results:** from a paper's details in **Discover**, save it to the library or a chosen collection. Duplicates are recognized by DOI, source ID or title + author + year, and existing papers show **Already in library · Open**. Only bibliographic data and links are saved; PDFs are not downloaded.
+- **Research sets:** collect papers, notes, annotations and full-text excerpts in the conversation's research set, then add them to the draft. Sets are stored locally and do not change Zotero collections.
+- **Ask:** **Ask about this paper** in the details adds your question with the paper's metadata and abstract to the conversation draft without sending it.
+- **Chat tools:** four read-only tools (`ai4s_zotero_browse`, `ai4s_zotero_search`, `ai4s_zotero_get_items`, `ai4s_zotero_read`) let the model search and cite your library; see [Tools and advanced configuration](#tools-and-advanced-configuration).
+
+**Writes and authorization:** every write is triggered and confirmed by you in the panel. On the first write Zotero asks for permission: **Always Allow** is kept in DSH's local credential store and survives restarts, and you can forget it in workbench settings; **Allow** applies to that one write. If the paper changed in Zotero in the meantime, the write is refused with a prompt to refresh. Data only travels between DSH and Zotero on your computer.
+
+The conversation literature trail remains the place to audit sources used in the current turn. See the [panel validation record](docs/library-panel-2026-12-02.md) for what was tested.
+
 ## Install and get started
 
 ### DeepSeek Harness Desktop
 
 1. Open **Plugins → Add plugin**, enter `dsh-ai4scholar`, install, and enable it.
-2. Open **Ai4Scholar → Settings** in the sidebar. For billed sources, click **Get API key**, sign in to [AI4Scholar](https://ai4scholar.net?src=dsh_ai4scholar), and create a key in the Open Platform. Paste it into the settings field and save. It takes effect on the next tool call.
-3. Return to the workspace, choose a source, and search. For natural-language research, configure a Harness chat model and send a request or an `/ai4s-*` command.
+2. Open **Ai4Scholar** in the sidebar and click **Sign in** at the top right, then match the code and authorize in your browser. The button turns into your avatar; Ai4Scholar, PlotFig and Fulltext share this login. You can instead paste a key created in the [AI4Scholar](https://ai4scholar.net?src=dsh_ai4scholar) Open Platform under **Settings → Advanced · API key**. arXiv, bioRxiv, medRxiv and the local Zotero library need no login.
+3. To use your local library, start Zotero and enable its communication setting as described in [Connect your local Zotero library](#connect-your-local-zotero-library).
+4. Return to the workspace, choose a source, and search. For natural-language research, configure a Harness chat model and send a request or an `/ai4s-*` command.
 
-Workspace settings, the plugin detail page, and **Settings → AI4Scholar** share the same key and defaults. The current Desktop's built-in plugin inventory does not contain this plugin's settings form.
+Workspace settings, the plugin detail page, and **Settings → AI4Scholar** share the same account, key and defaults. The current Desktop's built-in plugin inventory does not contain this plugin's settings form.
 
 ### Web / CLI
 
@@ -69,7 +98,7 @@ Open the URL printed in your terminal and configure the plugin as above. For com
 
 ## Settings
 
-**Account login:** sign in through the browser; the login is stored in the host credentials and shared with PlotFig and Fulltext, and devices can be revoked on the website. Manual keys remain under **Advanced · API key**. See [login integration](docs/website-login.md).
+**Account login:** the entry sits at the top right of the workbench and shows your avatar once signed in; open it to see credits, switch accounts or sign out. Sign in through the browser; the login is stored in the host credentials and shared with PlotFig and Fulltext, and devices can be revoked on the website. Manual keys remain under **Advanced · API key**. See [login integration](docs/website-login.md).
 
 ![Current plugin settings: API key, default sources, result counts, and result options](https://raw.githubusercontent.com/literaf/dsh-ai4scholar/main/docs/settings-card-en.png)
 
@@ -124,6 +153,7 @@ Current Harness paper, author, and patent cards offer applicable follow-ups. But
 | arXiv, bioRxiv, medRxiv | Free; no AI4Scholar key required |
 | DOI resolution and accessible PDF reading | No plugin API-credit charge; access rights still depend on the source |
 | Automatic citations and AI figures | Uses credits; image model, resolution, and quality can affect the cost |
+| Local Zotero library: browsing, reading, editing, saving, research sets | No API-credit charge (the search before saving a result is billed by its source) |
 | Balance lookup, command-menu display, update checks | No API-credit charge |
 
 Multi-source search calls each selected source. New searches and new pages on billed sources incur their corresponding charges; actual API receipts determine credit usage. Your configured Harness model provider bills chat-model usage separately.
@@ -132,8 +162,8 @@ Workspace results and recent searches remain in the current client session. Revi
 
 ## Boundaries and related plugins
 
-- **Local library tools** read the personal library without an AI4Scholar account or an external MCP server. Keep Zotero running with Local API enabled. Search covers title/author/year; `ai4s_zotero_read` supports bounded indexed text or lexical evidence retrieval from abstracts, notes, annotations and indexed text. It reports missing indexes and partial reads. Only annotation page labels are verified; it performs no OCR or whole-library semantic indexing.
-- **Save search results** from a paper’s detail panel into the library or a chosen collection. DOI/source identity and exact title–author–year matches prevent recognized duplicates; check failures block a blind save. This saves bibliographic metadata and source/PDF links, without downloading or attaching a PDF. Library writes still require Zotero authorization. Papers can also be added directly to the active research set.
+- **Local library tools** read the personal library without an AI4Scholar account or an external MCP server; see [Connect your local Zotero library](#connect-your-local-zotero-library) for setup. Search covers title/author/year; `ai4s_zotero_read` supports bounded indexed text or lexical evidence retrieval from abstracts, notes, annotations and indexed text. It reports missing indexes and partial reads. Only annotation page labels are verified; it performs no OCR or whole-library semantic indexing.
+- **Saving a search result** is blocked when the duplicate check fails, so an uncertain check never creates a second entry.
 - **Abstracts, excerpts, and full text differ.** Chinese literature provides metadata and available abstracts. Excerpt search matches indexed titles, abstracts, or body passages. The `read_*` tools attempt to fetch accessible PDFs and extract their text; scanned/image-only PDFs cannot be extracted as ordinary text.
 - **PDF commands return links.** `/ai4s-pdf` does not save a file to your computer. Paywalled papers still require institutional-network or other applicable access.
 - **Citation direction and purpose matter.** References are outgoing; citations are incoming. Export formats a known paper; Cite adds references to prose. Google Scholar citation formats require the original paper ID returned by that source.

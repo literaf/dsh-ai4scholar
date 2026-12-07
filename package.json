@@ -1,7 +1,7 @@
 {
   "name": "dsh-ai4scholar",
   "version": "0.8.3",
-  "description": "AI4Scholar for DeepSeek Harness: 47 native research tools, natural-language /ai4s-* commands, papers, scholars, patents, full text, references and scientific figures. Powered by ai4scholar.net.",
+  "description": "AI4Scholar for DeepSeek Harness: 47 native research tools, natural-language /ai4s-* commands, papers, scholars, patents, full text, references, scientific figures and a local Zotero library panel. Powered by ai4scholar.net.",
   "type": "module",
   "license": "AGPL-3.0-only",
   "author": "ai4scholar",
@@ -64,7 +64,8 @@
     "scientific-figures",
     "citation-graph",
     "google-patents",
-    "author-search"
+    "author-search",
+    "zotero"
   ],
   "engines": {
     "node": ">=22.19.0"

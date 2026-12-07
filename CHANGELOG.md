@@ -10,6 +10,11 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 - Start Zotero as a detached process and never stop it afterwards. 0.8.2 ran the launcher with a 10-second timeout, which on Linux could end Zotero itself when the opener waited for the app.
 - Launch the Zotero app directly when no paper is selected (`open -a Zotero` on macOS, the `zotero` command on Linux) instead of the bare `zotero://select/library`, which Zotero does not treat as a valid selection. Fall back to the other command when the first is unavailable, for example on Linux installs without a registered `zotero://` handler. Windows keeps the registered protocol through `rundll32`.
 
+### Documentation
+- Describe the local Zotero library in both READMEs and the in-app detail page: a dedicated "Connect your local Zotero library" section with the one-time setup (Zotero 7+, "Allow other applications on this computer to communicate with Zotero"), what the panel can do, the connection notice with **Open Zotero**, and how writes are authorized. Add Zotero and research sets to the feature table and the costs table.
+- Replace the API-key-first install step with the header **Sign in** entry, keeping the API key as an alternative.
+- Correct the plugin list description from 43 to 47 tools and mention the Zotero library there and in the npm description; add the `zotero` keyword.
+
 ### Validation and limits
 - Type-checking, the full build and 362 tests pass with the published-host compatibility root (2 skipped). Tests cover the commands per platform, fallback after a missing command or failed exit, a still-running launcher kept alive, and the error when every command fails.
 - On macOS with Zotero running, both the app launch and an item selection returned in about 0.1 seconds. Starting Zotero from closed was verified in 0.8.2 and not repeated. The Windows and Linux commands were checked by unit tests only.
