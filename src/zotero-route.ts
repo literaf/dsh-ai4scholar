@@ -3,7 +3,7 @@ import { findExistingPaper, importPaper, paperItemData } from './zotero-import.j
 import type { Context } from '@deepseek-ai/cordis'
 import { credentialKey } from '@deepseek-ai/dsh-credentials'
 import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials'
-import { execFile } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { open } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
@@ -128,20 +128,44 @@ async function status(base: URL, signal: AbortSignal): Promise<ZoteroStatus> {
   }
 }
 
+type Spawn = typeof spawn
+type LaunchStep = readonly [command: string, args: readonly string[]]
+
 /**
- * Hand a fixed `zotero://` URL to the operating system, which starts Zotero
- * or brings it forward. Runs on the host, the machine whose loopback API we read.
+ * Commands that start Zotero, most specific first. Without an item there is no
+ * valid `zotero://select` target, so the app itself is launched where possible;
+ * the bare URL stays as a fallback for installs without an app entry.
  */
-export function launchZotero(url: string, run: typeof execFile = execFile): Promise<void> {
-  const [command, args] = process.platform === 'darwin' ? ['open', [url]]
-    : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
-      : ['xdg-open', [url]]
-  return new Promise((resolve, reject) => {
-    run(command, args, { timeout: 10_000, windowsHide: true }, (error) => {
-      if (error) reject(new ZoteroRequestError(503, 'Zotero could not be opened. Install Zotero 7 or later, or start it manually.', 'ZOTERO_LAUNCH_FAILED'))
-      else resolve()
-    })
+export function zoteroLaunchSteps(key: string | undefined, platform: NodeJS.Platform = process.platform): LaunchStep[] {
+  const url = key === undefined ? 'zotero://select/library' : `zotero://select/library/items/${key}`
+  if (platform === 'darwin') return key === undefined ? [['open', ['-a', 'Zotero']], ['open', [url]]] : [['open', [url]], ['open', ['-a', 'Zotero']]]
+  // The Windows installer registers zotero://; rundll32 hands it over without a shell.
+  if (platform === 'win32') return [['rundll32', ['url.dll,FileProtocolHandler', url]]]
+  // Tarball installs often lack a zotero:// handler, so try the binary as well.
+  return key === undefined ? [['zotero', []], ['xdg-open', [url]]] : [['xdg-open', [url]], ['zotero', []]]
+}
+
+/**
+ * Start one detached command. It counts as launched when it exits with 0 or is
+ * still running after `settleMs` (an opener waiting on Zotero, or Zotero
+ * itself). The child is never killed, so Zotero outlives the request.
+ */
+function launchStep([command, args]: LaunchStep, run: Spawn, settleMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let child: ReturnType<Spawn>
+    try { child = run(command, [...args], { detached: true, stdio: 'ignore', windowsHide: true }) } catch { resolve(false); return }
+    const timer = setTimeout(() => { child.unref(); resolve(true) }, settleMs)
+    child.once('error', () => { clearTimeout(timer); resolve(false) })
+    child.once('exit', (code) => { clearTimeout(timer); resolve(code === 0) })
   })
+}
+
+/** Start Zotero or bring it forward on the host, the machine whose loopback API we read. */
+export async function launchZotero(key?: string, options: { platform?: NodeJS.Platform; spawn?: Spawn; settleMs?: number } = {}): Promise<void> {
+  for (const step of zoteroLaunchSteps(key, options.platform)) {
+    if (await launchStep(step, options.spawn ?? spawn, options.settleMs ?? 1_500)) return
+  }
+  throw new ZoteroRequestError(503, 'Zotero could not be opened. Install Zotero 7 or later, or start it manually.', 'ZOTERO_LAUNCH_FAILED')
 }
 
 async function authorize(base: URL, serverId: string, signal: AbortSignal): Promise<{ authorized: true; key: string; remember: boolean }> {
@@ -316,7 +340,7 @@ export function applyZoteroRoute(ctx: Context, baseUrl = ZOTERO_DEFAULT_BASE_URL
             const body = await bodyOf(request)
             const key = stringField(body, 'key', false)
             if (key !== undefined && !ITEM_KEY.test(key)) throw new InputError('Invalid Zotero item key')
-            await launchZotero(key === undefined ? 'zotero://select/library' : `zotero://select/library/items/${key}`)
+            await launchZotero(key)
             return ok({ launched: true })
           }
           if (request.method === 'POST' && action === 'match-paper') {

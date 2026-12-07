@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyZoteroRoute, launchZotero } from '../src/zotero-route.js'
+import { applyZoteroRoute, launchZotero, zoteroLaunchSteps } from '../src/zotero-route.js'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -109,15 +109,44 @@ describe('standalone Zotero route', () => {
     await expect(response.json()).resolves.toMatchObject({ ok: true, value: { connected: false, reason: 'not-running', message: 'connection refused' } })
   })
 
-  it('launches Zotero through a fixed OS command and reports a missing install', async () => {
-    const run = vi.fn((_command: string, _args: string[], _options: object, done: (error: Error | null) => void) => { done(null) })
-    await launchZotero('zotero://select/library/items/ITEM0001', run as never)
-    const [command, args] = run.mock.calls[0]!
-    // No shell is involved; the URL is a single argument.
-    expect(command).toBe(process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'rundll32' : 'xdg-open')
-    expect(args.at(-1)).toBe('zotero://select/library/items/ITEM0001')
-    run.mockImplementationOnce((_c, _a, _o, done) => { done(new Error('no handler')) })
-    await expect(launchZotero('zotero://select/library', run as never)).rejects.toMatchObject({ code: 'ZOTERO_LAUNCH_FAILED' })
+  it('launches the Zotero app without an item and selects the item when given one', () => {
+    expect(zoteroLaunchSteps(undefined, 'darwin')[0]).toEqual(['open', ['-a', 'Zotero']])
+    expect(zoteroLaunchSteps('ITEM0001', 'darwin')[0]).toEqual(['open', ['zotero://select/library/items/ITEM0001']])
+    expect(zoteroLaunchSteps('ITEM0001', 'win32')).toEqual([['rundll32', ['url.dll,FileProtocolHandler', 'zotero://select/library/items/ITEM0001']]])
+    expect(zoteroLaunchSteps(undefined, 'linux')).toEqual([['zotero', []], ['xdg-open', ['zotero://select/library']]])
+    // Every step passes the URL as one argument; none goes through a shell.
+    for (const platform of ['darwin', 'win32', 'linux'] as const)
+      for (const [command] of [...zoteroLaunchSteps(undefined, platform), ...zoteroLaunchSteps('ITEM0001', platform)]) expect(['open', 'rundll32', 'xdg-open', 'zotero']).toContain(command)
+  })
+
+  it('falls back to the next command, keeps a running opener alive and reports a missing install', async () => {
+    const { EventEmitter } = await import('node:events')
+    const children: Array<InstanceType<typeof EventEmitter> & { unref: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> }> = []
+    const outcomes: Array<'missing' | 'fail' | 'ok' | 'running'> = ['missing', 'ok']
+    const spawn = vi.fn((_command: string, _args: string[], _options: object) => {
+      const child = Object.assign(new EventEmitter(), { unref: vi.fn(), kill: vi.fn() })
+      children.push(child)
+      const outcome = outcomes.shift()
+      queueMicrotask(() => {
+        if (outcome === 'missing') child.emit('error', Object.assign(new Error('spawn zotero ENOENT'), { code: 'ENOENT' }))
+        else if (outcome === 'fail') child.emit('exit', 1)
+        else if (outcome === 'ok') child.emit('exit', 0)
+      })
+      return child
+    })
+    await launchZotero(undefined, { platform: 'linux', spawn: spawn as never, settleMs: 20 })
+    expect(spawn.mock.calls.map(call => call[0])).toEqual(['zotero', 'xdg-open'])
+    expect(spawn.mock.calls[0]![2]).toMatchObject({ detached: true, stdio: 'ignore' })
+
+    outcomes.push('running')
+    spawn.mockClear()
+    await launchZotero(undefined, { platform: 'linux', spawn: spawn as never, settleMs: 20 })
+    expect(spawn).toHaveBeenCalledOnce()
+    expect(children.at(-1)!.unref).toHaveBeenCalledOnce()
+    expect(children.at(-1)!.kill).not.toHaveBeenCalled()
+
+    outcomes.push('fail', 'fail')
+    await expect(launchZotero('ITEM0001', { platform: 'darwin', spawn: spawn as never, settleMs: 20 })).rejects.toMatchObject({ code: 'ZOTERO_LAUNCH_FAILED' })
   })
 
   it('rejects an invalid item key before launching Zotero', async () => {
