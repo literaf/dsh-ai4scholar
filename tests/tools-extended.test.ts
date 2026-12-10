@@ -663,10 +663,12 @@ describe('google scholar credits', () => {
 })
 
 describe('drawing model and quality options', () => {
-  it('forwards independent quality/thinking, exposes all nine models, and preserves omitted quality', async () => {
+  it('forwards independent quality/thinking, exposes all ten models, and preserves omitted quality', async () => {
     stub = stubFetch(() => ({ json: { success: true, imageUrl: 'https://cdn.example/fig.png' } }))
     const tool = mount().tools.get('sci_draw')!
-    expect(tool.parameters).toMatchObject({ properties: { model: { enum: ['flash', 'flash31', 'pro', 'gptimage', 'gpt26flare', 'gpt26sunburst', 'banana21', 'bananalite', 'seedream55'] } } })
+    expect(tool.parameters).toMatchObject({ properties: { model: { enum: ['flash', 'flash31', 'pro', 'gptimage', 'gpt26flare', 'gpt26sunburst', 'banana3', 'banana21', 'bananalite', 'seedream55'] } } })
+    await tool.execute({ action: 'generate', prompt: 'cell', model: 'banana3', image_size: '4K', thinking_level: 'high', aspect_ratio: '16:9' }, ctxWithAgent())
+    expect(stub.calls.at(-1)!.body).toEqual({ action: 'generate', prompt: 'cell', model: 'banana3', imageSize: '4K', thinkingLevel: 'high', aspectRatio: '16:9' })
     await tool.execute({ action: 'edit', prompt: 'label', images: ['https://cdn.example/ref.png'], model: 'gpt26flare', quality: 'max', image_size: '1K' }, ctxWithAgent())
     expect(stub.calls.at(-1)!.body).toMatchObject({ model: 'gpt26flare', quality: 'max', imageSize: '1K', images: ['https://cdn.example/ref.png'] })
     await tool.execute({ action: 'generate', prompt: 'cell', model: 'banana21', thinking_level: 'medium' }, ctxWithAgent())

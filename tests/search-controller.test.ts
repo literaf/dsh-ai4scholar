@@ -12,6 +12,7 @@ describe('readSettings', () => {
     expect(readSettings({ defaultMaxResults: 20, resultsPerSource: { 'semantic-scholar': 100 } }).resultsPerSource).toEqual({ 'semantic-scholar': 100, 'pubmed': 20, 'arxiv': 20, 'google-scholar': 10, 'chinese': 20 })
     expect(readSettings({ citeStyle: 'bogus', drawImageSize: '8K' })).toMatchObject({ citeStyle: 'ieee', drawImageSize: '2K' })
     expect(readSettings({ drawModel: 'bananalite', drawImageSize: '4K' })).toMatchObject({ drawModel: 'bananalite', drawImageSize: '1K' })
+    expect(readSettings({ drawModel: 'banana3', drawImageSize: '4K' })).toMatchObject({ drawModel: 'banana3', drawImageSize: '4K' })
     expect(readSettings({ drawModel: 'seedream55', drawImageSize: '4K' })).toMatchObject({ drawModel: 'seedream55', drawImageSize: '2K' })
     expect(readSettings({ drawModel: 'seedream55', drawImageSize: '1K' })).toMatchObject({ drawModel: 'seedream55', drawImageSize: '1K' })
   })

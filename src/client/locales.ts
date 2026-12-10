@@ -159,6 +159,7 @@ export type Ai4ScholarLocaleKey =
   | 'modelGptImage'
   | 'modelGpt26Flare'
   | 'modelGpt26Sunburst'
+  | 'modelBanana3'
   | 'modelBanana21'
   | 'modelBananaLite'
   | 'modelSeedream55'
@@ -327,6 +328,7 @@ export const en: Record<Ai4ScholarLocaleKey, string> = {
   modelGptImage: 'GPT Image 2',
   modelGpt26Flare: 'GPT Image 2.6 Flare',
   modelGpt26Sunburst: 'GPT Image 2.6 Sunburst',
+  modelBanana3: 'Nano Banana 3',
   modelBanana21: 'Nano Banana 2.1',
   modelBananaLite: 'Nano Banana 2 Lite (1K)',
   modelSeedream55: 'Seedream 5.5 (up to 2K)',
@@ -488,6 +490,7 @@ export const zh: Record<Ai4ScholarLocaleKey, string> = {
   modelGptImage: 'GPT Image 2',
   modelGpt26Flare: 'GPT Image 2.6 Flare',
   modelGpt26Sunburst: 'GPT Image 2.6 Sunburst',
+  modelBanana3: 'Nano Banana 3',
   modelBanana21: 'Nano Banana 2.1',
   modelBananaLite: 'Nano Banana 2 Lite (1K)',
   modelSeedream55: 'Seedream 5.5（最高 2K）',

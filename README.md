@@ -238,7 +238,7 @@ The bundle mounts one row (`id: ai4scholar`) with these defaults. Override from 
     resultsPerSource: {}             # e.g. { semantic-scholar: 100, google-scholar: 10 }
     citeStyle: ieee                  # auto_cite: ieee | apa | vancouver | nature | numbered (plugin page)
     citeExcludePreprints: false      # auto_cite (plugin page)
-    drawModel: flash31               # sci_draw: flash | flash31 | pro | gptimage | gpt26flare | gpt26sunburst | banana21 | bananalite | seedream55 (plugin page)
+    drawModel: flash31               # sci_draw: flash | flash31 | pro | gptimage | gpt26flare | gpt26sunburst | banana3 | banana21 | bananalite | seedream55 (plugin page)
     drawImageSize: 2K                # sci_draw: 1K | 2K | 4K (plugin page)
     # sizes
     defaultMaxResults: 10            # shared fallback count (configuration file)

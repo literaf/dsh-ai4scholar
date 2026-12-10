@@ -408,7 +408,7 @@ function KeyCheckRow(props: Ai4ScholarSettingsProps & { state: ApiKeyCardState; 
 
 /** Choices for the select and segmented controls, with their copy keys. */
 const CITE_STYLE_KEYS = { ieee: 'styleIeee', apa: 'styleApa', vancouver: 'styleVancouver', nature: 'styleNature', numbered: 'styleNumbered' } as const satisfies Record<CiteStyle, string>
-const DRAW_MODEL_KEYS = { flash: 'modelFlash', flash31: 'modelFlash31', pro: 'modelPro', gptimage: 'modelGptImage', gpt26flare: 'modelGpt26Flare', gpt26sunburst: 'modelGpt26Sunburst', banana21: 'modelBanana21', bananalite: 'modelBananaLite', seedream55: 'modelSeedream55' } as const satisfies Record<DrawModel, string>
+const DRAW_MODEL_KEYS = { flash: 'modelFlash', flash31: 'modelFlash31', pro: 'modelPro', gptimage: 'modelGptImage', gpt26flare: 'modelGpt26Flare', gpt26sunburst: 'modelGpt26Sunburst', banana3: 'modelBanana3', banana21: 'modelBanana21', bananalite: 'modelBananaLite', seedream55: 'modelSeedream55' } as const satisfies Record<DrawModel, string>
 
 /**
  * Everything the Host's configuration form holds, in three groups that share

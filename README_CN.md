@@ -245,7 +245,7 @@ dsh web
     resultsPerSource: {}             # 例如 { semantic-scholar: 100, google-scholar: 10 }
     citeStyle: ieee                  # auto_cite：ieee | apa | vancouver | nature | numbered（插件页面可改）
     citeExcludePreprints: false      # auto_cite（插件页面可改）
-    drawModel: flash31               # sci_draw：flash | flash31 | pro | gptimage | gpt26flare | gpt26sunburst | banana21 | bananalite | seedream55（插件页面可改）
+    drawModel: flash31               # sci_draw：flash | flash31 | pro | gptimage | gpt26flare | gpt26sunburst | banana3 | banana21 | bananalite | seedream55（插件页面可改）
     drawImageSize: 2K                # sci_draw：1K | 2K | 4K（插件页面可改）
     # 条数与长度
     defaultMaxResults: 10            # 各平台共用的备用条数（配置文件中修改）

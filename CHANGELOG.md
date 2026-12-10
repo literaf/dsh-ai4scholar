@@ -4,6 +4,16 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-10
+
+### Added
+- Add Nano Banana 3 (`banana3`, Google `gemini-nano-banana-3`) to `sci_draw` and the drawing-model setting. It supports 1K/2K/4K and `thinking_level` `minimal`/`medium`/`high`; the AI4Scholar API defaults it to `medium`. AI4Scholar charges 6 credits per image at every supported resolution, the same as Nano Banana 2.1.
+
+### Validation and limits
+- Type-checking, the full build and 362 tests pass with the published-host compatibility root (2 skipped). The tests check the new schema entry, the forwarded model, resolution, thinking level and aspect ratio, and that a saved 4K preference is kept.
+- These plugin tests use a mocked API. The AI4Scholar model itself was tested separately on 2026-12-09 with real paid requests through the provider channel (1K and 4K generation, reference editing, transparent PNG output). No paid request was made through this plugin.
+- Region masks, transparent-background controls, layered SVG and 8K upscaling are new Nano Banana 3 features that AI4Scholar does not expose yet.
+
 ## [0.8.3] - 2026-12-07
 
 ### Fixed
