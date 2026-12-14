@@ -72,7 +72,9 @@ The conversation literature trail remains the place to audit sources used in the
 
 ## Install and get started
 
-Version 0.8.5 supports React 19 in Harness 0.3 and retains React 18 support. You can search for papers and add them to research sets while Zotero is offline.
+Version 0.8.6 supports React 19 in Harness 0.3 and retains React 18 support. You can search for papers and add them to research sets while Zotero is offline.
+
+The workspace header shows your available credits. Click the balance to refresh it or **Buy credits** to open the plans. Open your avatar menu or account settings to redeem a code or find the WeChat community.
 
 ### DeepSeek Harness Desktop
 

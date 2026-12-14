@@ -266,6 +266,18 @@ describe('ApiKeyCardController', () => {
 })
 
 describe('ApiKeyCardController.testKey', () => {
+  it('clears a manual balance when the configured credential changes in another view', async () => {
+    const fake = fakeApi({ configured: true })
+    const controller = new ApiKeyCardController(fake.port, 'AI4SCHOLAR_API_KEY', async () => ({
+      ok: true, totalAvailable: 89, permanent: 89, memberMonthlyRemaining: 0,
+    }))
+    await controller.testKey()
+    controller.onCredentialUpdated('UNRELATED')
+    expect(controller.store.getSnapshot().check?.status).toBe('ok')
+    controller.onCredentialUpdated('AI4SCHOLAR_API_KEY')
+    await flush()
+    expect(controller.store.getSnapshot().check).toBeUndefined()
+  })
   it('discards an in-flight balance response when the signed-in account changes', async () => {
     const fake = fakeApi()
     let release!: () => void

@@ -4,6 +4,15 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-15
+
+### Added
+
+- Show available credits and a purchase link in the workspace header. Open purchase, redemption and the WeChat community from account settings, and offer purchase or redemption on insufficient credits.
+
+- Clear the old balance when a manual API key is replaced in another view. Existing device login and manual keys remain supported.
+- Tested the account menus, insufficient-credit actions and current Harness UI with synthetic responses. The built login module also completed a local authorization and return to the workspace. No real purchases or group joins were made.
+
 ## [0.8.5] - 2026-12-14
 
 ### Fixed

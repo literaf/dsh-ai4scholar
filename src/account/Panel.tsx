@@ -1,7 +1,9 @@
 // Shared Ai4Scholar account module. AGPL-3.0-only.
 // Canonical source: dsh-ai4scholar/src/account; sync with scripts/sync-account-module.mjs.
 import type { AccountController, AccountUI } from './client.js'
-export function AccountPanel({ state, controller, independentKey = false }: { state?: AccountUI | undefined; controller?: AccountController | undefined; independentKey?: boolean }) {
+import { WalletLinks } from './Wallet.js'
+import type { WalletSource } from './wallet-links.js'
+export function AccountPanel({ source, state, controller, independentKey = false }: { source: WalletSource; state?: AccountUI | undefined; controller?: AccountController | undefined; independentKey?: boolean }) {
   const view = state?.view, pending = view?.pending, active = view?.status === 'signed_in', busy = state?.busy
   const error = state?.error === 'LOGOUT_FAILED' ? '退出失败，请重试。' : state?.error === 'access_denied' ? '已取消网页授权。' : state?.error === 'expired_token' ? '授权已过期，请重新登录。' : '账号服务暂不可用，请重试。'
   return <section className="ai4s-shared-account" aria-label="Ai4Scholar 账号">
@@ -14,6 +16,7 @@ export function AccountPanel({ state, controller, independentKey = false }: { st
     <p>与 Ai4Scholar、PlotFig、全文搜索共用登录。</p>
     {independentKey && <p role="status">当前全文检索使用独立 API Key；移除后使用此账号。</p>}
     {active && view.credits !== undefined && <p>{independentKey ? '共享账号余额' : '可用积分'}：{view.credits.toLocaleString('en-US')}</p>}
+    <WalletLinks source={source} community/>
     {pending && <div><p>请核对网页上的授权码</p><code>{pending.userCode}</code><div className="ai4s-account-actions"><a href={pending.verificationUrl} target="_blank" rel="noopener noreferrer">打开授权网页 ↗</a></div></div>}
     {state?.error && <p role="alert">{error}</p>}
     {view?.available === false && <p>当前宿主不支持网页登录，请更新 DSH 或使用 API Key。</p>}

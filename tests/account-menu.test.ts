@@ -45,11 +45,17 @@ describe('header account menu', () => {
     const state = { ...view({ status: 'signed_in', account: { id: 'u', email: 'reader@example.org' } }), check: { status: 'ok', totalAvailable: 1234.5 } } as ApiKeyCardState
     const { element, actions } = await render(state)
     const trigger = element.querySelector<HTMLButtonElement>('.ai4s-account-trigger')!
+    expect(element.querySelector('.ai4s-wallet')?.textContent).toContain('1,234.5 积分')
+    expect(element.querySelector('.ai4s-wallet a')?.getAttribute('href')).toBe('https://ai4scholar.net/research?view=api&apiTab=purchase&src=dsh_ai4scholar')
+    await act(async () => element.querySelector<HTMLButtonElement>('.ai4s-wallet button')!.click())
+    expect(actions.testKey).toHaveBeenCalledOnce()
     expect(trigger.textContent).toBe('R')
     expect(trigger.getAttribute('aria-label')).toContain('reader@example.org')
     await act(async () => trigger.click())
     expect(actions.loginAccount).not.toHaveBeenCalled()
     expect(element.textContent).toContain('可用积分 1,234.5')
+    expect(element.querySelector('a[href*="apiTab=redeem"]')?.textContent).toBe('兑换积分')
+    expect(element.querySelector('a[href*="/community?"]')?.textContent).toContain('用户福利群')
     await act(async () => element.querySelector<HTMLButtonElement>('.ai4s-account-signout')!.click())
     expect(actions.logoutAccount).toHaveBeenCalledOnce()
     expect(element.querySelector('[role="dialog"]')).toBeNull()

@@ -6,6 +6,7 @@
  * @module dsh-ai4scholar/api-client
  */
 
+import { walletUrl } from './account/wallet-links.js'
 /** Client construction options; every value comes from the plugin config. */
 export interface ApiClientOptions {
   /** API origin, e.g. `https://ai4scholar.net`. */
@@ -172,7 +173,7 @@ async function describeFailure(res: Response, hintCredentials = true): Promise<{
   const hint = hintCredentials && (res.status === 401 || res.status === 403)
     ? ' (check the AI4Scholar API key)'
     : hintCredentials && res.status === 402
-      ? ' (insufficient AI4Scholar credits; top up at https://ai4scholar.net)'
+      ? ' (insufficient AI4Scholar credits; top up at ' + walletUrl('ai4scholar', 'purchase') + ')'
       : res.status === 403
         ? ' (the site refused the download; it may block automated clients)'
         : ''

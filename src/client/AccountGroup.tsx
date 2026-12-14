@@ -1,3 +1,5 @@
+import { WalletLinks } from '../account/Wallet.js'
+import { walletLabels } from './locales.js'
 import type { Ai4ScholarSettingsProps } from './Card.js'
 import { cls } from './styles.js'
 
@@ -20,6 +22,7 @@ export function AccountGroup(props: Ai4ScholarSettingsProps) {
           : pending ? <button className={cls.buttonGhost} disabled={ui?.busy} onClick={props.cancelLogin}>{t('accountCancel')}</button>
           : <button className={`${cls.button} ${cls.buttonPrimary}`} disabled={ui?.busy || !props.loginAccount || view?.available === false} onClick={props.loginAccount}>{t(ui?.busy ? 'accountOpening' : 'accountSignIn')}</button>}
       </div>
+      <div className={cls.row}><WalletLinks source="ai4scholar" labels={walletLabels(t)} community/></div>
       {pending && <div className={cls.row}>
         <p className={cls.hint}>{t('accountMatchCode')}</p>
         <p style={{ fontSize: 22, letterSpacing: '0.16em', fontFamily: 'monospace', margin: '12px 0' }}>{pending.userCode}</p>

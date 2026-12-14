@@ -6,6 +6,9 @@
 
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import { WalletLinks } from '../account/Wallet.js'
+import { creditShortage } from '../account/wallet-links.js'
+import { walletLabels } from './locales.js'
 import { parseBalance } from './balance.js'
 import { cls } from './styles.js'
 import { Ai4ScholarBrand } from './Brand.js'
@@ -43,7 +46,10 @@ export function Ai4ScholarCommandCard(props: Ai4ScholarCommandCardProps) {
     return (
       <div className={`${cls.cmd} ${cls.cmdError}`}>
         <div className={cls.cmdHead}><Ai4ScholarBrand /><span className={cls.cmdMuted}>{t('cmdFailed')}</span></div>
-        <p className={cls.cmdErrorText}>{outcome.text ?? ''}</p>
+        {creditShortage(outcome.text ?? '') ? <>
+          <p className={cls.cmdErrorText}>{t('creditShortage')}</p>
+          <WalletLinks source="ai4scholar" labels={walletLabels(t)}/>
+        </> : <p className={cls.cmdErrorText}>{outcome.text ?? ''}</p>}
       </div>
     )
   }

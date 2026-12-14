@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { WalletHeader, WalletLinks } from '../account/Wallet.js'
+import { walletLabels } from './locales.js'
 import type { ApiKeyCardState } from './controller.js'
 
 export interface AccountMenuActions {
@@ -46,8 +48,14 @@ export function AccountMenu({ t, state, actions, onOpen }: PropsLocale<'ai4schol
       document.removeEventListener('keydown', escape)
     }
   }, [open])
-  // Hosts without grant storage keep login hidden; API keys stay in settings.
-  if (!view || view.available === false) return null
+  const manual = state.configured && (!view || view.status === 'signed_out')
+  useEffect(() => {
+    if (manual && !state.check && !state.busy) actions.testKey()
+  }, [manual, state.check, state.busy, actions.testKey])
+  const wallet = active || manual ? <WalletHeader source="ai4scholar" labels={walletLabels(t)}
+    balance={state.check?.status === 'ok' ? state.check.totalAvailable : undefined}
+    busy={state.check?.status === 'checking'} refresh={actions.testKey}/> : null
+  if (!view || view.available === false) return wallet
 
   const label = active ? `${t('accountTitle')} · ${email}` : t(pending ? 'accountWaiting' : expired ? 'wbAccountSignInAgain' : 'wbAccountSignIn')
   const toggle = (): void => {
@@ -58,7 +66,7 @@ export function AccountMenu({ t, state, actions, onOpen }: PropsLocale<'ai4schol
   }
   const run = (action: (() => void) | undefined): void => { close(true); action?.() }
 
-  return <div className="ai4s-account-menu" ref={root}>
+  return <>{wallet}<div className="ai4s-account-menu" ref={root}>
     <button type="button" ref={trigger} aria-label={label} title={label}
       className={active ? 'ai4s-wb-icon-button ai4s-account-trigger is-signed-in' : `ai4s-wb-button ai4s-account-trigger${expired ? ' is-expired' : ''}`}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
@@ -74,6 +82,7 @@ export function AccountMenu({ t, state, actions, onOpen }: PropsLocale<'ai4schol
           <button type="button" className="ai4s-wb-button" onClick={() => actions.testKey()}>{t('accountRefreshCredits')}</button>
           <button type="button" className="ai4s-wb-button" disabled={ui?.busy} onClick={() => run(actions.switchAccount)}>{t('accountSwitch')}</button>
         </div>
+        <WalletLinks source="ai4scholar" labels={walletLabels(t)} community/>
         <a className="ai4s-account-link" href={view.manageUrl} target="_blank" rel="noopener noreferrer">{t('accountManage')} ↗</a>
         <button type="button" className="ai4s-account-signout" disabled={ui?.busy} onClick={() => run(actions.logoutAccount)}>{t('accountSignOut')}</button>
       </> : pending ? <>
@@ -92,5 +101,5 @@ export function AccountMenu({ t, state, actions, onOpen }: PropsLocale<'ai4schol
       </>}
       <button type="button" className="ai4s-account-settings" onClick={() => run(actions.showSettings)}>{t('wbAccountSettings')}</button>
     </section>}
-  </div>
+  </div></>
 }

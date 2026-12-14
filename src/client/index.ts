@@ -8,6 +8,7 @@
  * @module dsh-ai4scholar/client
  */
 
+import { walletUrl } from '../account/wallet-links.js'
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 // Type-only: the SlotMap merge declaring `settings.plugin.item`.
 import type {} from '@deepseek-ai/dsh-client-ui-settings-plugins/client'
@@ -198,6 +199,6 @@ export function apply(ctx: ClientContext): void {
     name: 'conversation.chat.commandview',
     key: name,
     locale: NS,
-    inject: (): Ai4ScholarCommandFace => ({ topUpUrl: 'https://ai4scholar.net?src=dsh_ai4scholar' }),
+    inject: (): Ai4ScholarCommandFace => ({ topUpUrl: walletUrl('ai4scholar', 'purchase') }),
   }, Ai4ScholarCommandCard))
 }

@@ -296,3 +296,26 @@ export function installAccount(ctx: Context, origin: string, path = ACCOUNT_AUTH
 export async function resolveAccountToken(auth: AccountAuth | undefined, legacy: () => Promise<string | undefined>, minValidityMs?: number): Promise<string | undefined> {
   return await auth?.accessToken(minValidityMs) ?? await legacy()
 }
+
+/** Read the active manual credential on the owner transport only. Never put its balance into the shared grant cache. */
+export function registerKeyBalance(ctx: Context, origin: string, path: string, resolve: () => Promise<{
+  source: string; value: string | undefined
+}>): void {
+  const url = authorizationOrigin(origin) + '/api/credits'
+  ctx.inject(['connection'], child => {
+    const connection = child.get('connection') as { fetch?: { register(route: { path: string; methods: string[]; requestBody: 'buffered'; fetch(request: Request): Promise<Response> }): unknown } } | undefined
+    connection?.fetch?.register({ path: path + '/key-balance', methods: ['POST'], requestBody: 'buffered', async fetch(request) {
+      const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+      if (request.method !== 'POST' || request.headers.get('x-ai4s-account') !== '1') return answer({}, 400)
+      try {
+        const { source, value } = await resolve()
+        if (!value || (source !== 'own' && source !== 'shared')) return answer({}, 409)
+        const response = await fetch(url, { headers: { Authorization: 'Bearer ' + value }, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15_000) })
+        const data: unknown = response.ok ? await response.json() : null
+        const credits = object(data) && object(data.credits) ? data.credits.total_available : undefined
+        if (typeof credits === 'number' && Number.isFinite(credits)) return answer({ source, credits })
+      } catch { /* Never expose transport errors or credential details to the UI. */ }
+      return answer({}, 503)
+    } })
+  })
+}

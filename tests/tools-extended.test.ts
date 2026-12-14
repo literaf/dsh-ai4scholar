@@ -580,7 +580,7 @@ describe('auto_cite', () => {
     await expect(tool.execute({ text: 'x'.repeat(120) }, ctxWithAgent())).rejects.toThrow(/no citation points/)
     stub.restore()
     stub = stubFetch(() => ({ status: 402, json: { error: 'INSUFFICIENT_CREDITS', message: '积分不足' } }))
-    await expect(tool.execute({ text: 'x'.repeat(120) }, ctxWithAgent())).rejects.toThrow(/HTTP 402 \(insufficient AI4Scholar credits; top up at https:\/\/ai4scholar\.net\): 积分不足/)
+    await expect(tool.execute({ text: 'x'.repeat(120) }, ctxWithAgent())).rejects.toThrow(/HTTP 402 \(insufficient AI4Scholar credits; top up at https:\/\/ai4scholar\.net\/research\?view=api&apiTab=purchase&src=dsh_ai4scholar\): 积分不足/)
   })
 })
 

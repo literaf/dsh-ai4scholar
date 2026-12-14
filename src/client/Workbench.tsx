@@ -7,7 +7,9 @@ import type { Ai4ScholarCardFace } from './Card.js'
 import type { CardStore } from './controller.js'
 import type { InjectedFace } from './plugin-config.js'
 import { UpdateCheck } from './UpdateCheck.js'
-import { NS } from './locales.js'
+import { NS, walletLabels } from './locales.js'
+import { WalletLinks } from '../account/Wallet.js'
+import { creditShortage } from '../account/wallet-links.js'
 import type { Ai4ScholarLocaleKey } from './locales.js'
 import { WorkbenchController } from './workbench-controller.js'
 import type { SearchDraft, WorkbenchState } from './workbench-controller.js'
@@ -616,6 +618,7 @@ export function Ai4ScholarWorkbench(props: Props) {
   const [readingTheme, setReadingTheme] = useReadingTheme()
   const state = props.useWorkbench((s) => s)
   const key = props.useCard((s) => s)
+  const needsCredits = creditShortage(state.errorCode, state.error)
   const [settings, setSettings] = useState(false)
   const [tab, setTab] = useState<WorkspaceTab>('discover')
   const [libraryView, setLibraryView] = useState<'library' | 'reader'>('library')
@@ -980,20 +983,22 @@ export function Ai4ScholarWorkbench(props: Props) {
           ) : null}
           {state.error ? (
             <div className="ai4s-wb-status ai4s-wb-error" role="alert">
-              <span>{state.errorCode === 'UNAVAILABLE' ? t('wbUnavailable') : state.errorCode === 'LOGIN_EXPIRED' ? t('wbLoginExpired') : state.error}</span>
+              <span>{needsCredits ? t('creditShortage') : state.errorCode === 'UNAVAILABLE' ? t('wbUnavailable') : state.errorCode === 'LOGIN_EXPIRED' ? t('wbLoginExpired') : state.error}</span>
               {state.errorCode === 'LOGIN_EXPIRED' ? (
                 <button type="button" className="ai4s-wb-button" onClick={showSettings}>
                   {t('wbConfigure')}
                 </button>
               ) : null}
-              <button
+              {needsCredits ? (
+                <WalletLinks source="ai4scholar" labels={walletLabels(t)}/>
+              ) : <button
                 type="button"
                 className="ai4s-wb-button"
                 onClick={() => (state.errorCode === 'UNAVAILABLE' ? props.attachWorkbench() : submit())}
                 disabled={state.busy}
               >
                 {t('wbRetry')}
-              </button>
+              </button>}
             </div>
           ) : null}
           {state.busy && !result ? (

@@ -12,8 +12,8 @@ export const WORKSPACE_CSS = `
 .ai4s-wb-shell{isolation:isolate}
 .ai4s-wb-shell{--wb-bg:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1,#fff));--ws-accent:var(--wb-text);--ws-accent-soft:color-mix(in srgb,var(--wb-text) 5%,var(--wb-bg));--ws-canvas:var(--dsw-alias-bg-base,color-mix(in srgb,var(--wb-text) 2%,var(--wb-bg)));--ws-shadow:0 2px 4px #00000003,0 8px 24px #00000004;--ws-edge:color-mix(in srgb,var(--wb-text) 10%,transparent);position:relative;flex-direction:row;background:var(--ws-canvas);padding:0;overflow:hidden;font-family:var(--dsw-font-family,var(--dsh-font-family-content,system-ui,sans-serif));-webkit-font-smoothing:antialiased}
 .ai4s-workbench-stage{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;container:ai4s-stage / inline-size}
-.ai4s-workbench-stage>.ai4s-wb-header{gap:12px;flex-wrap:nowrap;padding:14px 18px 12px max(18px,var(--dsh-frame-leading-clearance,0px));margin:0;min-height:66px}
-.ai4s-wb-shell .ai4s-wb-header-actions{justify-content:flex-end;gap:8px}
+.ai4s-workbench-stage>.ai4s-wb-header{gap:12px;flex-wrap:wrap;padding:14px 18px 12px max(18px,var(--dsh-frame-leading-clearance,0px));margin:0;min-height:66px}
+.ai4s-wb-shell .ai4s-wb-header-actions{justify-content:flex-end;flex-wrap:wrap;max-width:100%;gap:8px}
 .ai4s-workspace-nav{display:flex;gap:2px;padding:4px;border:1px solid var(--wb-border);border-radius:16px;background:var(--wb-bg);box-shadow:var(--ws-shadow)}
 .ai4s-workspace-nav button{border:0;background:transparent;color:var(--wb-muted);border-radius:12px;padding:0 13px;height:32px;white-space:nowrap;font-size:13px;line-height:32px}
 .ai4s-workspace-nav button:hover{background:var(--wb-hover);color:var(--wb-text)}

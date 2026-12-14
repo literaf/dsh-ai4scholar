@@ -1,4 +1,5 @@
 /** Copy for the settings card, in the two locales the dsh web client ships. */
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { workbenchEn, workbenchZh } from './workbench-locales.js'
 
 /** Dictionary namespace owned by this plugin's browser half. */
@@ -10,6 +11,11 @@ export type Ai4ScholarLocaleKey =
   | 'accountConnected'
   | 'accountSignedOut'
   | 'accountUseKey'
+  | 'creditShortage'
+  | 'purchaseCredits'
+  | 'redeemCredits'
+  | 'community'
+  | 'creditUnit'
   | 'accountTitle'
   | 'accountSignIn'
   | 'accountSignOut'
@@ -177,6 +183,11 @@ export const en: Record<Ai4ScholarLocaleKey, string> = {
   accountConnected: 'Signed in',
   accountSignedOut: 'Signed out',
   accountUseKey: 'Sign out or cancel the pending login before using an API key.',
+  creditShortage: 'Insufficient Ai4Scholar credits.',
+  purchaseCredits: 'Buy credits',
+  redeemCredits: 'Redeem code',
+  community: 'WeChat community',
+  creditUnit: 'credits',
   accountTitle: "Ai4Scholar account",
   accountSignIn: "Sign in to Ai4Scholar",
   accountSignOut: "Sign out of all plugins",
@@ -339,6 +350,11 @@ export const zh: Record<Ai4ScholarLocaleKey, string> = {
   accountConnected: '已登录',
   accountSignedOut: '未登录',
   accountUseKey: '使用 API Key 前，请先退出账号登录或取消待完成的授权。',
+  creditShortage: 'Ai4Scholar 积分不足。',
+  purchaseCredits: '购买积分',
+  redeemCredits: '兑换积分',
+  community: '用户福利群',
+  creditUnit: '积分',
   accountTitle: "Ai4Scholar 账号",
   accountSignIn: "登录 Ai4Scholar",
   accountSignOut: "退出所有插件",
@@ -420,7 +436,7 @@ export const zh: Record<Ai4ScholarLocaleKey, string> = {
   commandCardFailed: '暂时无法读取命令菜单。',
   commandCardRetry: '重试',
   commandCardTurnSpent: '本轮消耗 {credits} 积分',
-  topUp: '官网充值 ↗',
+  topUp: '购买积分 ↗',
   cmdFailed: '读取余额失败',
   testKey: '查询余额',
   recheckKey: '刷新',
@@ -496,4 +512,8 @@ export const zh: Record<Ai4ScholarLocaleKey, string> = {
   modelSeedream55: 'Seedream 5.5（最高 2K）',
   sizeLabel: '配图分辨率',
   sizeHint: '分辨率越高，生成越慢。',
+}
+
+export function walletLabels(t: PropsLocale<'ai4scholar'>['t']) {
+  return { purchase: t('purchaseCredits'), redeem: t('redeemCredits'), community: t('community'), unit: t('creditUnit'), refresh: t('accountRefreshCredits') }
 }

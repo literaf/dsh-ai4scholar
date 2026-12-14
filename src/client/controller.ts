@@ -180,7 +180,13 @@ export class ApiKeyCardController {
    * @param ref - the reference the Host reports as changed.
    */
   onCredentialUpdated(ref: string): void {
-    if (ref === this.state.ref) void this.refresh()
+    if (ref !== this.state.ref) return
+    // A manual balance must not follow a replacement key from another view.
+    if (!this.state.busy && (!this.state.auth?.view || this.state.auth.view.status === 'signed_out')) {
+      ++this.checkGeneration
+      this.patch({ check: undefined })
+    }
+    void this.refresh()
   }
 
   /**
