@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRequire } from 'node:module'
+import { createHostConnection } from './host-connection.js'
 import { resolve } from 'node:path'
 import { existsSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -16,7 +17,6 @@ describe.skipIf(!compatRoot || !siblings.every(existsSync))('three independent p
     const installPlotFig: typeof installAccount = plotfig.installAccount, installFulltext: typeof installAccount = fulltext.installAccount
     const sdk = createRequire(resolve(compatRoot!, 'package.json'))
     const { Context, Service } = sdk('@deepseek-ai/cordis')
-    const { HostConnectionService } = sdk('@deepseek-ai/dsh-client-connection')
     const ctx = new Context()
     let saved: CredentialRecord | undefined, lock: Promise<unknown> = Promise.resolve(), now = 100_000
     vi.spyOn(Date, 'now').mockImplementation(() => now)
@@ -30,7 +30,7 @@ describe.skipIf(!compatRoot || !siblings.every(existsSync))('three independent p
       }
     }
     const credentials = await ctx.plugin(Credentials, {})
-    const connection = new HostConnectionService(ctx, [], { isAuthenticated: () => true, authenticateApi: () => undefined })
+    const connection = createHostConnection(sdk, ctx, () => true)
     const network = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', network)
     const tokens = (n: string, id = 'one') => ({ access_token: `ai4s_at_${n.repeat(64)}`, refresh_token: `ai4s_rt_${n.repeat(64)}`, expires_in: 900, account: { id, email: `${id}@test.invalid` } })

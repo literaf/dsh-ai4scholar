@@ -43,6 +43,28 @@ function fixture() {
 }
 
 describe('paper library actions', () => {
+  it('waits for Zotero, keeps research sets available offline and checks for duplicates after reconnection', async () => {
+    const view = fixture()
+    const { store } = view.library
+    const online = store.getSnapshot()
+    store.set({ ...online, status: 'loading', connection: { connected: false } })
+    await view.render()
+    expect(view.match).not.toHaveBeenCalled()
+    await act(async () => store.set({ ...online, status: 'error', connection: { connected: false, reason: 'not-running' } }))
+    expect(view.container.querySelector('[role="alert"]')!.textContent).toContain('wbZoteroConnectHint')
+    await view.click('.ai4s-paper-save')
+    await view.click('.ai4s-paper-evidence')
+    expect(view.researchSets.active()!.evidence).toHaveLength(1)
+    expect(view.match).not.toHaveBeenCalled()
+    vi.spyOn(view.library, 'refresh').mockImplementation(async () => { store.set(online) })
+    view.match.mockResolvedValue({ items: [{ key: 'EXIST001', title: paper.title }] })
+    await view.click('[role="alert"] button')
+    expect(view.match).toHaveBeenCalledTimes(1)
+    expect(view.container.querySelector('.ai4s-paper-open')).not.toBeNull()
+    expect(view.authorize).not.toHaveBeenCalled()
+    expect(view.save).not.toHaveBeenCalled()
+  })
+
   it('opens a duplicate without requesting write access or creating another item', async () => {
     const view = fixture()
     view.match.mockResolvedValue({ items: [{ key: 'EXIST001', title: paper.title }] })

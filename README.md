@@ -72,6 +72,8 @@ The conversation literature trail remains the place to audit sources used in the
 
 ## Install and get started
 
+Version 0.8.5 supports React 19 in Harness 0.3 and retains React 18 support. You can search for papers and add them to research sets while Zotero is offline.
+
 ### DeepSeek Harness Desktop
 
 1. Open **Plugins → Add plugin**, enter `dsh-ai4scholar`, install, and enable it.
@@ -83,7 +85,7 @@ Workspace settings, the plugin detail page, and **Settings → AI4Scholar** shar
 
 ### Web / CLI
 
-Requires Node.js **≥ 22.19.0** and pnpm:
+Install pnpm and a Node.js version supported by Harness. Harness 0.3.0-rc.2 requires Node.js `^24.22.3 || >=26.13.1`. The plugin itself requires Node.js 22.19.0 or later.
 
 ```sh
 npm i -g pnpm                   # skip if already installed

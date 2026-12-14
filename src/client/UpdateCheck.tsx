@@ -16,7 +16,7 @@ export function UpdateCheck({ t, openPluginManager }: PropsLocale<'ai4scholar'> 
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const dismiss = useRef<HTMLButtonElement>(null)
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController>(undefined)
   const id = useId()
   const checking = state.status === 'checking'
   const current = state.status === 'done' ? state.value.currentVersion : state.status === 'error' ? state.currentVersion : undefined

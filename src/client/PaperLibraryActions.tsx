@@ -14,26 +14,42 @@ export function PaperLibraryActions({ paper, workspace, t, onOpen }: {
   const research = useSyncExternalStore(workspace.researchSets.store.subscribe, workspace.researchSets.store.getSnapshot)
   const [collection, setCollection] = useState('')
   const [existing, setExisting] = useState('')
-  const [checking, setChecking] = useState(true)
-  const [error, setError] = useState('')
+  const [matching, setMatching] = useState(true)
+  const [requestError, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const alive = useRef(true)
   const saving = useRef(false)
+  const { connected, reason } = library.connection
+  const offline = !connected && library.status === 'error'
+  const checking = connected ? matching : !offline
+  const error = !offline ? requestError
+    : reason === 'api-disabled' ? t('wbZoteroApiDisabled')
+    : reason === 'unsupported' ? t('wbZoteroUnsupported')
+    : library.error || t('wbZoteroConnectHint')
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   useEffect(() => {
-    const controller = new AbortController()
     workspace.researchSets.attach()
-    setChecking(true); setError('')
     void workspace.library.attach()
+  }, [workspace])
+  useEffect(() => {
+    setMatching(true); setError('')
+    // A separate status probe distinguishes an offline library from a failed search.
+    if (!connected) return
+    const controller = new AbortController()
     void workspace.library.matchPaper(paper, controller.signal).then(result => {
       if (!controller.signal.aborted) setExisting(result.items[0]?.key ?? '')
     }).catch(error => {
       if (!controller.signal.aborted) setError(error instanceof Error ? error.message : String(error))
-    }).finally(() => { if (!controller.signal.aborted) setChecking(false) })
+    }).finally(() => { if (!controller.signal.aborted) setMatching(false) })
     return () => controller.abort()
-  }, [paper, workspace, attempt])
+  }, [paper, workspace, attempt, connected])
+
+  const retry = () => {
+    if (offline) void workspace.library.refresh()
+    else setAttempt(value => value + 1)
+  }
 
   const save = async () => {
     if (saving.current || checking || existing || error) return
@@ -75,6 +91,6 @@ export function PaperLibraryActions({ paper, workspace, t, onOpen }: {
       </>}
       <button type="button" className="ai4s-wb-button ai4s-paper-evidence" disabled={!activeSet || added} onClick={addEvidence} title={activeSet ? researchSetName(activeSet, t('wbZoteroDefaultSet')) : undefined}>{t(added ? 'wbAddedToSet' : 'wbZoteroAddEvidence')}</button>
     </div>
-    {error ? <div className="ai4s-paper-library-error" role="alert"><span>{error}</span><button type="button" className="ai4s-wb-button" disabled={busy} onClick={() => setAttempt(value => value + 1)}>{t('wbRetry')}</button></div> : null}
+    {error ? <div className="ai4s-paper-library-error" role="alert"><span>{error}</span><button type="button" className="ai4s-wb-button" disabled={busy} onClick={retry}>{t('wbRetry')}</button></div> : null}
   </section>
 }

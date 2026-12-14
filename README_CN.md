@@ -79,6 +79,8 @@
 
 ## 安装与开始使用
 
+0.8.5 支持 Harness 0.3 的 React 19 环境，并保留对 React 18 的支持。Zotero 离线时仍可搜索文献和加入研究集。
+
 ### DeepSeek Harness Desktop
 
 1. 在 **插件 → 添加插件** 中输入 `dsh-ai4scholar`，安装并启用。
@@ -90,7 +92,7 @@
 
 ### Web / 命令行
 
-需要 Node.js **≥ 22.19.0** 和 pnpm：
+请安装 pnpm 和符合 Harness 要求的 Node.js。Harness 0.3.0-rc.2 要求 Node.js `^24.22.3 || >=26.13.1`。插件自身的最低要求为 Node.js 22.19.0。
 
 ```sh
 npm i -g pnpm                   # 已安装则跳过

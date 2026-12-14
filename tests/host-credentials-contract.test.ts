@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { resolveCredentialsPort } from '../src/client/credentials-port.js'
 import type { CredentialsFaces } from '../src/client/credentials-port.js'
@@ -34,9 +35,14 @@ interface Host {
   dir: string
 }
 
+const compatDir = process.env.DSH_COMPAT_ROOT && join(process.env.DSH_COMPAT_ROOT, 'node_modules/@deepseek-ai')
 const HOSTS: readonly Host[] = [
   { label: 'devDependency', dir: 'node_modules/@deepseek-ai' },
   { label: 'DSH Desktop.app', dir: '/Applications/DSH Desktop.app/Contents/Resources/app.asar.unpacked/node_modules/@deepseek-ai' },
+  // Full Harness installations and the current CI fixture include remotes.
+  // Older page-only fixtures provide a connection but no credential schemas.
+  ...(compatDir && existsSync(join(compatDir, 'dsh-api-remotes'))
+    ? [{ label: 'DSH_COMPAT_ROOT', dir: compatDir }] : []),
 ]
 
 /**
@@ -68,9 +74,10 @@ function contractOf(dir: string): Contract | undefined {
     if (!existsSync(remotes)) continue
     const source = readFileSync(remotes, 'utf8')
     if (source.includes('namespace: "credentials"')) return 'modern'
-    // 0.2.2 emits endpoint-based Typert metadata instead of namespace blocks.
-    // Its describe argument is still an array and set/unset remain positional.
-    if (/"credentials\/describe":\s*\{[\s\S]*?"type":\s*"array"/.test(source)
+    // 0.2.2 uses quoted JSON and 0.3 emits template literals for schema values.
+    // Check describe itself, without matching an array in a later endpoint.
+    const describe = source.match(/"credentials\/describe"\s*:\s*\{[\s\S]*?(?="credentials\/[^"]+"\s*:|$)/)?.[0]
+    if (describe && /"type"\s*:\s*["`]array["`]/.test(describe)
       && source.includes('"credentials/set"') && source.includes('"credentials/unset"')) return 'modern'
   }
   const handle = `${dir}/dsh-client-connection/lib/types/client/index.d.ts`
@@ -142,7 +149,7 @@ describe('installed dsh credentials contracts', () => {
     // on a laptop without the app is not mistaken for coverage of it.
     const desktop = HOSTS[1] as Host
     const version = versionOf(desktop.dir, 'dsh-client-connection')
-    if (version === undefined) console.log('   (DSH Desktop.app not installed; its contract was not exercised)')
+    if (version === undefined) console.log('   (Legacy DSH Desktop.app path absent. Its contract was skipped.)')
     else console.log(`   (DSH Desktop.app ships dsh-client-connection ${version}: ${String(contractOf(desktop.dir))})`)
     expect(true).toBe(true)
   })

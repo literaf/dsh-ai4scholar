@@ -39,7 +39,11 @@ function loadClient(path: string, require: (id: string) => unknown): Record<stri
 describe.skipIf(!compatRoot)('published current UI runtime', () => {
   it('mounts native pages before their declarations and removes all contributions on fiber unload', async () => {
     const sdk = createRequire(resolve(compatRoot!, 'package.json'))
-    const platform = (id: string) => id.startsWith('react') ? local(id) : sdk(id)
+    function platform(id: string): unknown {
+      // Harness 0.3 ships slots as a browser factory. 0.2 loads the Node entry.
+      if (id === '@deepseek-ai/dsh-client-ui-slots/client') return loadClient(sdk.resolve(id), platform)
+      return id.startsWith('react') ? local(id) : sdk(id)
+    }
     const { SlotRegistry } = loadClient(sdk.resolve('@deepseek-ai/dsh-client-ui-renderer/client'), platform) as unknown as { SlotRegistry: new (ctx: unknown) => Registry }
     const { Context } = sdk('@deepseek-ai/cordis') as typeof import('@deepseek-ai/cordis')
     const ctx = new Context()

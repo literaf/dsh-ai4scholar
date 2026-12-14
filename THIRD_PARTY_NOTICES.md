@@ -19,5 +19,6 @@ AI4Scholar 自有代码采用的 AGPL 不替代第三方许可；另行商业授
 | `@napi-rs/canvas` | 0.1.80 | `MIT` | installed runtime dependency | [LICENSE](LICENSES/third-party/napi-rs__canvas__LICENSE.txt) |
 | `pdf-parse` | 2.4.5 | `Apache-2.0` | installed runtime dependency | [LICENSE](LICENSES/third-party/pdf-parse__LICENSE.txt) |
 | `react` | 18.3.1 | `MIT` | host peer dependency; not bundled | [LICENSE](LICENSES/third-party/react__LICENSE.txt) |
+| `react` | 19.3.1 | `MIT` | Harness 0.3 host peer | [LICENSE](LICENSES/third-party/react-19__LICENSE.txt) |
 
 The DeepSeek Harness module wrapper and host-integration interfaces follow the upstream Harness integration model; applicable upstream MIT notices are retained with the host component notices above. Build-time tooling not shipped in the plugin retains its own upstream licenses.

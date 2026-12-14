@@ -3,6 +3,7 @@ import type { CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import { AccountAuth, applyAccountAuthRoute, authorizationOrigin } from '../src/account-auth.js'
 import type { Context } from '@deepseek-ai/cordis'
 import { createRequire } from 'node:module'
+import { createHostConnection } from './host-connection.js'
 import { resolve } from 'node:path'
 import { ACCOUNT_AUTH_ROUTE } from '../src/shared/account-auth.js'
 import { accountRequest } from '../src/client/account-controller.js'
@@ -181,12 +182,9 @@ describe.skipIf(!compatRoot)('account login through the installed host', () => {
   it('registers and dispatches the real client request under the authenticated /api channel', async () => {
     const sdk = createRequire(resolve(compatRoot!, 'package.json'))
     const { Context } = sdk('@deepseek-ai/cordis')
-    const { HostConnectionService } = sdk('@deepseek-ai/dsh-client-connection')
     const ctx = new Context()
     let authenticated = false
-    const connection = new HostConnectionService(ctx, [], {
-      isAuthenticated: () => authenticated, authenticateApi: () => undefined,
-    })
+    const connection = createHostConnection(sdk, ctx, () => authenticated)
     const h = harness()
     const fiber = await ctx.plugin({ apply: (child: Context) => applyAccountAuthRoute(child, h.auth) }, {})
     const handler = connection.createSharedFetchHandler('/api')

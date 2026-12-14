@@ -58,6 +58,7 @@ jobs:
           harness_ui_version=$(npm view @deepseek-ai/dsh@latest version --registry=https://registry.npmjs.org)
           npm install --prefix "$RUNNER_TEMP/dsh-ui" --ignore-scripts --legacy-peer-deps --no-audit --no-fund --registry=https://registry.npmjs.org \
             @deepseek-ai/cordis@latest \
+            "@deepseek-ai/dsh-api-remotes@$harness_ui_version" \
             "@deepseek-ai/dsh-client-ui-slots@$harness_ui_version" \
             "@deepseek-ai/dsh-client-ui-renderer@$harness_ui_version" \
             "@deepseek-ai/dsh-client-ui-plugin-manager@$harness_ui_version" \
@@ -66,7 +67,7 @@ jobs:
             "@deepseek-ai/dsh-client-connection@$harness_ui_version" \
             "@deepseek-ai/dsh-scope@$harness_ui_version"
       - name: exercise native pages and fiber lifetimes
-        run: DSH_COMPAT_ROOT="$RUNNER_TEMP/dsh-ui" pnpm exec vitest run tests/plugin-pages-current.test.ts tests/workbench.test.ts tests/update.test.ts
+        run: DSH_COMPAT_ROOT="$RUNNER_TEMP/dsh-ui" pnpm exec vitest run tests/plugin-pages-current.test.ts tests/workbench.test.ts tests/update.test.ts tests/account-auth.test.ts tests/key-reveal.test.ts tests/host-credentials-contract.test.ts
 
   canary:
     name: canary against dsh@next
@@ -79,17 +80,16 @@ jobs:
           version: 10
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: bump every @deepseek-ai/* dev dependency to the next tag
-        run: |
-          set -euo pipefail
-          pkgs=$(node -e 'const p=require("./package.json");console.log(Object.keys(p.devDependencies).filter(k=>k.startsWith("@deepseek-ai/")).map(k=>k+"@next").join(" "))')
-          pnpm add -D $pkgs
-          # Current tool registries use a separate executor and shared scope
-          # package. The smoke test mounts the real executor when required.
-          harness_next_version=$(npm view @deepseek-ai/dsh@next version --registry=https://registry.npmjs.org)
-          pnpm add -D "@deepseek-ai/dsh-tool-executor-native@$harness_next_version" "@deepseek-ai/dsh-scope@$harness_next_version"
       - run: pnpm run typecheck
-      - run: pnpm test
+      - run: pnpm pack --pack-destination "$RUNNER_TEMP/ai4scholar-package"
+      - name: install the packed plugin with the matching next Harness runtime
+        run: |
+          # The 0.3 host replaced the executor package and retired several
+          # client packages. Test the composition shipped together on npm.
+          npm install --prefix "$RUNNER_TEMP/dsh-next" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org \
+            @deepseek-ai/dsh@next "$RUNNER_TEMP"/ai4scholar-package/*.tgz
+          node scripts/check-installed-package.mjs "$RUNNER_TEMP/dsh-next"
+      - run: DSH_COMPAT_ROOT="$RUNNER_TEMP/dsh-next" pnpm exec vitest run

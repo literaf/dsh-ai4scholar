@@ -387,7 +387,7 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
   const [pdfKey, setPdfKey] = useState('')
   const [inlinePdf, setInlinePdf] = useState(false)
   const [pdfBusy, setPdfBusy] = useState(false)
-  const pdfRequest = useRef<AbortController>()
+  const pdfRequest = useRef<AbortController>(undefined)
   const [askOpen, setAskOpen] = useState(false)
   const [tagDraft, setTagDraft] = useState('')
   const [collectionDraft, setCollectionDraft] = useState<string[]>([])
@@ -585,7 +585,8 @@ export function ZoteroLibraryDock({ copy, controller, researchSets, onSendToAssi
   const selectedCollections = state.collections.filter(collection => selected?.collections.includes(collection.key))
 
   return <section ref={panelRef} className="ai4s-zotero" data-layout={layout} data-columns={compact ? wide ? 2 : 1 : undefined} aria-label={copy.title}>
-    <div className="ai4s-zotero-content" {...(detailOpen ? { inert: '', 'aria-hidden': true } : {})}>
+    <div className="ai4s-zotero-content" aria-hidden={detailOpen || undefined}
+      ref={node => { node?.toggleAttribute('inert', detailOpen) }}>
     {view !== 'sets' || showNavigation ? <header className="ai4s-zotero-head">
       {compact ? navigationBar : <div className="ai4s-zotero-heading"><span className="ai4s-zotero-mark">Z</span><div><small>{copy.eyebrow}</small><h1>{copy.title}</h1></div></div>}
       <div className="ai4s-zotero-head-actions"><span className={`ai4s-zotero-status${state.connection.connected ? ' is-connected' : ''}`} title={state.connection.connected ? copy.connected : copy.offline}><i /><span>{state.connection.connected ? copy.connected : copy.offline}</span></span><button type="button" className="ai4s-zotero-refresh" onClick={() => { void controller.refresh() }} aria-label={copy.refresh} title={copy.refresh} disabled={state.status === 'loading' || state.itemsLoading}><LibraryControlIcon name="refresh" /></button></div>

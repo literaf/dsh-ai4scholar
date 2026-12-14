@@ -1225,7 +1225,8 @@ export function Ai4ScholarWorkbench(props: Props) {
       </div>
       </div>
       {workspace ? <aside id={`${id}-assistant`} className="ai4s-inline-assistant" aria-label={t('wbAssistant')}
-        data-open={assistantVisible} aria-hidden={!assistantVisible} {...(assistantVisible ? {} : { inert: '' })}>
+        data-open={assistantVisible} aria-hidden={!assistantVisible}
+        ref={node => { node?.toggleAttribute('inert', !assistantVisible) }}>
         <button type="button" className="ai4s-wb-icon-button ai4s-assistant-collapse" aria-label={t('wsCloseAssistant')} title={t('wsCloseAssistant')} onClick={() => { setAssistantOpen(false); assistantButton.current?.focus({ preventScroll: true }) }}><Icon name="close" size={16} /></button>
         <ResearchAssistant workspace={workspace} copy={assistantCopy(t)} tab={tab} paper={selected} query={state.draft.query} t={t} onSend={text => props.prepareResearchDraft?.(text) ?? Promise.resolve('unavailable')} />
       </aside> : null}

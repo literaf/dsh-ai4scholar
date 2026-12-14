@@ -130,7 +130,7 @@ function KeyConfigurationState({ t, state, id }: PropsLocale<'ai4scholar'> & { s
   const [key, setKey] = useState<string>()
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
-  const request = useRef<AbortController>()
+  const request = useRef<AbortController>(undefined)
   const valueId = useId()
   const conceal = useCallback(() => {
     request.current?.abort()

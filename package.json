@@ -1,6 +1,6 @@
 {
   "name": "dsh-ai4scholar",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "AI4Scholar for DeepSeek Harness: 47 native research tools, natural-language /ai4s-* commands, papers, scholars, patents, full text, references, scientific figures and a local Zotero library panel. Powered by ai4scholar.net.",
   "type": "module",
   "license": "AGPL-3.0-only",
@@ -29,6 +29,14 @@
   },
   "files": [
     "lib",
+    "src",
+    "source-build",
+    "tsconfig.json",
+    "tsconfig.build.json",
+    "tsconfig.client-types.json",
+    "tsdown.config.ts",
+    "scripts/sync-mirror.mjs",
+    "scripts/pack-source.mjs",
     "locale",
     "cordis.patch.yml",
     "README.md",
@@ -93,10 +101,10 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "build": "pnpm run build:lib && pnpm run build:client",
+    "build": "pnpm run build:lib && pnpm run build:client && node scripts/pack-source.mjs",
     "build:lib": "tsc -p tsconfig.build.json",
     "build:client": "tsdown && tsc -p tsconfig.client-types.json",
-    "clean": "rm -rf lib",
+    "clean": "rm -rf lib source-build",
     "typecheck": "tsc -p tsconfig.json",
     "pretest": "pnpm run build",
     "test": "vitest run",
@@ -111,14 +119,14 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.1",
-    "@deepseek-ai/dsh-commands": ">=0.1.1-rc.2 || >=0.2.2-rc.5",
-    "@deepseek-ai/dsh-credentials": ">=0.1.1-rc.2 || >=0.2.2-rc.5",
-    "@deepseek-ai/dsh-host-webserver": ">=0.1.1-rc.2 || >=0.2.2-rc.5",
-    "@deepseek-ai/dsh-llm": ">=0.1.1-rc.2 || >=0.2.2-rc.5",
-    "@deepseek-ai/dsh-system-prompt": ">=0.1.1-rc.2 || >=0.2.2-rc.5",
-    "@deepseek-ai/dsh-tools": ">=0.1.1-rc.2 || >=0.2.2-rc.5",
+    "@deepseek-ai/dsh-commands": ">=0.1.1-rc.2 || >=0.2.2-rc.5 || >=0.3.0-rc.1",
+    "@deepseek-ai/dsh-credentials": ">=0.1.1-rc.2 || >=0.2.2-rc.5 || >=0.3.0-rc.1",
+    "@deepseek-ai/dsh-host-webserver": ">=0.1.1-rc.2 || >=0.2.2-rc.5 || >=0.3.0-rc.1",
+    "@deepseek-ai/dsh-llm": ">=0.1.1-rc.2 || >=0.2.2-rc.5 || >=0.3.0-rc.1",
+    "@deepseek-ai/dsh-system-prompt": ">=0.1.1-rc.2 || >=0.2.2-rc.5 || >=0.3.0-rc.1",
+    "@deepseek-ai/dsh-tools": ">=0.1.1-rc.2 || >=0.2.2-rc.5 || >=0.3.0-rc.1",
     "@deepseek-ai/schemastery": ">=3.18.1",
-    "react": "^18.2.0"
+    "react": "^18.2.0 || ^19.3.1"
   },
   "peerDependenciesMeta": {
     "react": {

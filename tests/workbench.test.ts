@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { createHostConnection } from './host-connection.js'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
@@ -168,13 +169,9 @@ describe.skipIf(!compatRoot)('workbench on the published host', () => {
   it('requires owner authentication and removes the route on unload', async () => {
     const sdk = createRequire(resolve(compatRoot!, 'package.json'))
     const { Context } = sdk('@deepseek-ai/cordis')
-    const { HostConnectionService } = sdk('@deepseek-ai/dsh-client-connection')
     const ctx = new Context()
     let authenticated = false
-    const connection = new HostConnectionService(ctx, [], {
-      isAuthenticated: () => authenticated,
-      authenticateApi: () => undefined,
-    })
+    const connection = createHostConnection(sdk, ctx, () => authenticated)
     const execute = vi.fn(async () => ({ source: 'semantic-scholar', query: 'test', total: 0, papers: [] }))
     ctx.reflect.provide('tools', { get: (name: string) => (name === 'search_semantic' ? { execute } : undefined) })
     const runtime = {

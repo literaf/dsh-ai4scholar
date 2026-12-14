@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { createHostConnection } from './host-connection.js'
 import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -54,10 +55,9 @@ describe.skipIf(!compatRoot)('update check on the published host', () => {
   it('checks only for authenticated owners, reports errors, and removes the route on unload', async () => {
     const sdk = createRequire(resolve(compatRoot!, 'package.json'))
     const { Context } = sdk('@deepseek-ai/cordis')
-    const { HostConnectionService } = sdk('@deepseek-ai/dsh-client-connection')
     const ctx = new Context()
     let authenticated = false
-    const connection = new HostConnectionService(ctx, [], { isAuthenticated: () => authenticated, authenticateApi: () => undefined })
+    const connection = createHostConnection(sdk, ctx, () => authenticated)
     const registry = vi.fn(async () => Response.json({ name: 'dsh-ai4scholar', version: '0.6.0' }))
     vi.stubGlobal('fetch', registry)
     const fiber = await ctx.plugin({ inject: ['connection'], apply(context: Context) { applyUpdateRoute(context, '0.6.0-beta.1') } }, {})

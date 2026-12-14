@@ -4,6 +4,19 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-14
+
+### Fixed
+- Keep hidden research assistant controls and the background of the Zotero detail view out of keyboard navigation on React 19. Retain React 18 support.
+- Wait for the local Zotero connection before checking a paper for duplicates. Show a connection hint when Zotero is offline and keep research sets available.
+- Accept Harness 0.3 release candidates in the package peer ranges. Exercise both the older and current connection, page and tool registries in compatibility checks.
+
+### Source
+- The npm package includes the matching TypeScript sources, build configuration and dependency lockfile. See [SOURCE.md](SOURCE.md) for rebuild instructions.
+
+### Validation and limits
+- Verified the workbench, assistant visibility, shared test credentials and saved settings in Harness Web 0.3.0-rc.1 and 0.3.0-rc.2. A free arXiv query returned live results. No paid calls or website sign-in were tested. Local Zotero was offline.
+
 ## [0.8.4] - 2026-12-10
 
 ### Added
