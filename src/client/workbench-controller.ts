@@ -1,4 +1,5 @@
 import { createCardStore } from './controller.js'
+import { refreshWallet } from '../account/wallet-links.js'
 import { WORKBENCH_ROUTE, hasDateSort, hasYearFilter, isCategorySource } from '../shared/workbench.js'
 import type {
   WorkbenchCatalog,
@@ -210,6 +211,7 @@ export class WorkbenchController {
         return
       }
       const result = response.value as WorkbenchResult
+      if (result.credits) refreshWallet('ai4scholar')
       const state = this.store.getSnapshot()
       const pages = fresh ? [{ request, result }] : [...state.pages, { request, result }]
       // Bound retained results; previous pages are reused without another paid search.

@@ -2,6 +2,13 @@
 // Canonical source: dsh-ai4scholar/src/account; sync with scripts/sync-account-module.mjs.
 export type WalletSource = 'ai4scholar' | 'plotfig' | 'fulltext'
 
+// No balance or account data crosses plugin boundaries. Each visible wallet
+// reads its own current source, including an independent manual key.
+export const walletEvent = (source: WalletSource) => 'ai4scholar:balance-change:' + source
+export function refreshWallet(source: WalletSource) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(walletEvent(source)))
+}
+
 /** Fixed destinations. The website verifies its own session and reward eligibility. */
 export function walletUrl(source: WalletSource, action: 'purchase' | 'redeem' | 'community'): string {
   const path = {

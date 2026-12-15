@@ -4,6 +4,13 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+## [0.8.8] - 2026-12-15
+
+### Changed
+
+- Show a low-credit reminder below 10 credits, with links to pricing and redemption. Refresh the active balance after searches that report credit usage and when returning from these header links. No automatic resubmission of paid work.
+- Tested with simulated balances and local results. No paid tasks or purchases were submitted. Two optional legacy DSH Desktop credential checks require the old application and were skipped.
+
 ## [0.8.7] - 2026-12-15
 
 ### Changed

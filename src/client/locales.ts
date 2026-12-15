@@ -13,6 +13,8 @@ export type Ai4ScholarLocaleKey =
   | 'accountUseKey'
   | 'creditShortage'
   | 'purchaseCredits'
+  | 'walletLow'
+  | 'walletEmpty'
   | 'redeemCredits'
   | 'community'
   | 'creditUnit'
@@ -185,6 +187,8 @@ export const en: Record<Ai4ScholarLocaleKey, string> = {
   accountUseKey: 'Sign out or cancel the pending login before using an API key.',
   creditShortage: 'Insufficient Ai4Scholar credits.',
   purchaseCredits: 'Buy credits',
+  walletLow: 'Low balance',
+  walletEmpty: 'Out of credits',
   redeemCredits: 'Redeem code',
   community: 'WeChat community',
   creditUnit: 'credits',
@@ -352,6 +356,8 @@ export const zh: Record<Ai4ScholarLocaleKey, string> = {
   accountUseKey: '使用 API Key 前，请先退出账号登录或取消待完成的授权。',
   creditShortage: 'Ai4Scholar 积分不足。',
   purchaseCredits: '购买积分',
+  walletLow: '余额较低',
+  walletEmpty: '积分已用完',
   redeemCredits: '兑换积分',
   community: '用户福利群',
   creditUnit: '积分',
@@ -515,5 +521,5 @@ export const zh: Record<Ai4ScholarLocaleKey, string> = {
 }
 
 export function walletLabels(t: PropsLocale<'ai4scholar'>['t']) {
-  return { purchase: t('purchaseCredits'), redeem: t('redeemCredits'), community: t('community'), unit: t('creditUnit'), refresh: t('accountRefreshCredits') }
+  return { purchase: t('purchaseCredits'), redeem: t('redeemCredits'), community: t('community'), unit: t('creditUnit'), refresh: t('accountRefreshCredits'), low: t('walletLow'), empty: t('walletEmpty') }
 }

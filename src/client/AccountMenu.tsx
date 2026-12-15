@@ -55,7 +55,8 @@ export function AccountMenu({ t, state, actions, onOpen }: PropsLocale<'ai4schol
   }, [manual, state.check, state.busy, actions.testKey])
   const wallet = active || manual ? <WalletHeader source="ai4scholar" labels={walletLabels(t)}
     balance={state.check?.status === 'ok' ? state.check.totalAvailable : undefined}
-    busy={state.check?.status === 'checking'} refresh={actions.testKey}/> : null
+    key={active ? view?.account?.id : 'manual'}
+    busy={state.busy || !!ui?.busy || !!pending || state.check?.status === 'checking'} refresh={actions.testKey}/> : null
   if (!view || view.available === false) return wallet
 
   const label = active ? `${t('accountTitle')} · ${email}` : t(pending ? 'accountWaiting' : expired ? 'wbAccountSignInAgain' : 'wbAccountSignIn')

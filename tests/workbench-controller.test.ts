@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { WorkbenchController } from '../src/client/workbench-controller.js'
+import * as wallet from '../src/account/wallet-links.js'
 import type { WorkbenchCatalog, WorkbenchRequest, WorkbenchResponse, WorkbenchResult } from '../src/shared/workbench.js'
 
 const catalog: WorkbenchCatalog = {
@@ -18,6 +19,25 @@ const result = (query: string, offset = 0): WorkbenchResult => ({
 type Response = WorkbenchResponse<WorkbenchCatalog | WorkbenchResult>
 
 describe('workbench request lifecycle', () => {
+  it('only requests a balance refresh for new results with usage data', async () => {
+    const refresh = vi.spyOn(wallet, 'refreshWallet')
+    const controller = new WorkbenchController(async body => ({
+      ok: true, value: !body ? catalog : body.offset
+        ? { ...result(body.query, body.offset), credits: { remaining: 0 } }
+        : result(body.query),
+    }))
+    try {
+      await controller.attach()
+      controller.edit({ query: 'test' })
+      await controller.search()
+      expect(refresh).not.toHaveBeenCalled()
+      await controller.next()
+      controller.previous()
+      await controller.next()
+      expect(refresh).toHaveBeenCalledExactlyOnceWith('ai4scholar')
+    } finally { refresh.mockRestore(); controller.dispose() }
+  })
+
   it.each(['semantic-scholar', 'arxiv'] as const)('preserves a query typed before the initial %s catalog finishes loading', async (defaultSource) => {
     let finish: (response: Response) => void = () => {}
     const fetch = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve }))

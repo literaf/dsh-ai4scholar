@@ -6,6 +6,7 @@ import { AccountMenu } from '../src/client/AccountMenu.js'
 import type { AccountMenuActions } from '../src/client/AccountMenu.js'
 import type { ApiKeyCardState } from '../src/client/controller.js'
 import { zh } from '../src/client/locales.js'
+import { refreshWallet } from '../src/account/wallet-links.js'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const t = ((key: string, params?: Record<string, unknown>) =>
@@ -43,6 +44,8 @@ describe('header account menu', () => {
 
   it.each([
     [0, '0.00'],
+    [9.99, '9.99'],
+    [10, '10.00'],
     [50, '50.00'],
     [1234.5, '1,234.50'],
     [1.005, '1.01'],
@@ -51,6 +54,42 @@ describe('header account menu', () => {
     const button = element.querySelector('.ai4s-wallet button')
     expect(button?.textContent).toBe(expected + ' 积分 ↻')
     expect(button?.getAttribute('aria-label')).toContain(expected + ' 积分')
+    const status = element.querySelector('.ai4s-wallet [role="status"]')
+    expect(status?.textContent).toBe(totalAvailable === 0 ? '积分已用完' : totalAvailable < 10 ? '余额较低' : undefined)
+    expect(element.querySelectorAll('.ai4s-wallet a')).toHaveLength(totalAvailable < 10 ? 2 : 1)
+  })
+
+  it('refreshes once per batch and once on returning from pricing, never for another plugin or ordinary focus', async () => {
+    const state = { ...view({ status: 'signed_in', account: { id: 'u' } }), check: { status: 'ok', totalAvailable: 6 } } as ApiKeyCardState
+    const { element, actions } = await render(state)
+    const purchase = element.querySelector<HTMLAnchorElement>('.ai4s-wallet a')!
+    expect(purchase.href).toBe('https://ai4scholar.net/pricing?src=dsh_ai4scholar')
+    expect(element.querySelector('.ai4s-wallet a[href*="apiTab=redeem"]')?.textContent).toBe('兑换积分')
+    purchase.addEventListener('click', e => e.preventDefault())
+    const focus = () => window.dispatchEvent(new Event('focus'))
+    vi.useFakeTimers()
+    try {
+      focus()
+      refreshWallet('fulltext')
+      vi.advanceTimersByTime(500)
+      expect(actions.testKey).not.toHaveBeenCalled()
+      refreshWallet('ai4scholar')
+      refreshWallet('ai4scholar')
+      vi.advanceTimersByTime(500)
+      expect(actions.testKey).toHaveBeenCalledOnce()
+      purchase.click()
+      focus()
+      vi.advanceTimersByTime(500)
+      focus()
+      vi.advanceTimersByTime(10_000)
+      expect(actions.testKey).toHaveBeenCalledTimes(2)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('does not present an unknown manual key balance as zero', async () => {
+    const { element } = await render({ ...base, configured: true, check: { status: 'checking' } })
+    expect(element.querySelector('.ai4s-wallet button')?.textContent).toContain('…')
+    expect(element.querySelector('.ai4s-wallet [role="status"]')).toBeNull()
   })
 
   it('shows the account initial once signed in and keeps sign-out one click away', async () => {
