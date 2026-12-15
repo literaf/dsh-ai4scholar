@@ -2,6 +2,7 @@
 // Canonical source: dsh-ai4scholar/src/account; sync with scripts/sync-account-module.mjs.
 import { useEffect, useState } from 'react'
 import type { AccountController, AccountUI } from './client.js'
+import { formatCreditBalance } from './credit-format.js'
 import { creditShortage, walletUrl } from './wallet-links.js'
 import type { WalletSource } from './wallet-links.js'
 
@@ -25,7 +26,7 @@ export function CreditHelp({ error, ...props }: WalletProps & { error: string | 
 export function WalletHeader({ source, labels = zh, balance, refresh, busy, prefix = '' }: WalletProps & {
   balance: number | undefined; refresh(): void; busy: boolean; prefix?: string
 }) {
-  const amount = balance === undefined ? (busy ? '…' : '—') : balance.toLocaleString('en-US', { maximumFractionDigits: 8 })
+  const amount = balance === undefined ? (busy ? '…' : '—') : formatCreditBalance(balance)
   return <span className="ai4s-wallet" style={{ ...row, gap: 6 }}>
     <button type="button" title={labels.refresh} aria-label={prefix + amount + ' ' + labels.unit + ' · ' + labels.refresh}
       style={{ font: 'inherit', color: 'inherit', whiteSpace: 'nowrap', border: 0, background: 'transparent', cursor: 'pointer', padding: '5px 2px', fontVariantNumeric: 'tabular-nums' }}

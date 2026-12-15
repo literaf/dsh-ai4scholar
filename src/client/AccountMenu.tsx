@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { formatCreditBalance } from '../account/credit-format.js'
 import { WalletHeader, WalletLinks } from '../account/Wallet.js'
 import { walletLabels } from './locales.js'
 import type { ApiKeyCardState } from './controller.js'
@@ -77,7 +78,7 @@ export function AccountMenu({ t, state, actions, onOpen }: PropsLocale<'ai4schol
       <header><h2>{t('accountTitle')}</h2></header>
       {active ? <>
         <p className="ai4s-account-email">{email}</p>
-        {state.check?.status === 'ok' ? <p className="ai4s-account-hint">{t('accountCredits', { credits: state.check.totalAvailable.toLocaleString('en-US') })}</p> : null}
+        {state.check?.status === 'ok' ? <p className="ai4s-account-hint">{t('accountCredits', { credits: formatCreditBalance(state.check.totalAvailable) })}</p> : null}
         <div className="ai4s-account-actions">
           <button type="button" className="ai4s-wb-button" onClick={() => actions.testKey()}>{t('accountRefreshCredits')}</button>
           <button type="button" className="ai4s-wb-button" disabled={ui?.busy} onClick={() => run(actions.switchAccount)}>{t('accountSwitch')}</button>

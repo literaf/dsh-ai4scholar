@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ComponentType } from 'react'
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { formatCreditBalance } from '../account/credit-format.js'
 import { PAPER_ACTION_COMMANDS, RESULT_CARD_TOOLS } from '../shared/commands.js'
 import { NS } from './locales.js'
 import type { Ai4ScholarLocaleKey } from './locales.js'
@@ -60,7 +61,7 @@ export function Ai4ScholarResearchCard({ toolName, phase, block, inspect, fillDr
       <span>Ai4Scholar</span>
       <span className={cls.cmdMuted}>{settled ? block.isError ? t('resultError') : items.length ? t('resultCount', { count: items.length }) : toolName : t('resultRunning')}</span>
       {typeof credits.charged === 'number' ? <span className={cls.cmdMuted}>{t('resultCharge', { count: credits.charged })}</span> : null}
-      {typeof credits.remaining === 'number' ? <span className={cls.cmdMuted}>{t('resultRemaining', { count: credits.remaining })}</span> : null}
+      {typeof credits.remaining === 'number' ? <span className={cls.cmdMuted}>{t('resultRemaining', { count: formatCreditBalance(credits.remaining) })}</span> : null}
     </summary>
     <div className={cls.researchBody}>
       {items.length ? <ol className={cls.researchList}>{items.map((item, index) => <li className={cls.researchItem} key={`${item.source}:${item.identity}:${index}`}>

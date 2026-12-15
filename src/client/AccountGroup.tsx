@@ -1,3 +1,4 @@
+import { formatCreditBalance } from '../account/credit-format.js'
 import { WalletLinks } from '../account/Wallet.js'
 import { walletLabels } from './locales.js'
 import type { Ai4ScholarSettingsProps } from './Card.js'
@@ -16,7 +17,7 @@ export function AccountGroup(props: Ai4ScholarSettingsProps) {
       <div className={`${cls.row} ${cls.rowInline}`}>
         <div className={cls.rowText}>
           <span className={cls.label}>{active ? view.account?.email : t(view?.status === 'expired' ? 'accountExpired' : pending ? 'accountWaiting' : 'accountSignedOut')}</span>
-          {active && state.check?.status === 'ok' && <p className={cls.hint}>{t('accountCredits', { credits: state.check.totalAvailable.toLocaleString('en-US') })}</p>}
+          {active && state.check?.status === 'ok' && <p className={cls.hint}>{t('accountCredits', { credits: formatCreditBalance(state.check.totalAvailable) })}</p>}
         </div>
         {active ? <button className={cls.buttonGhost} disabled={ui?.busy} onClick={props.logoutAccount}>{t('accountSignOut')}</button>
           : pending ? <button className={cls.buttonGhost} disabled={ui?.busy} onClick={props.cancelLogin}>{t('accountCancel')}</button>

@@ -41,19 +41,32 @@ describe('header account menu', () => {
     expect(element.querySelector('.ai4s-account-code')?.textContent).toBe('ABCDE-FGHJK')
   })
 
+  it.each([
+    [0, '0.00'],
+    [50, '50.00'],
+    [1234.5, '1,234.50'],
+    [1.005, '1.01'],
+  ] as const)('displays the balance %s with exactly two decimals', async (totalAvailable, expected) => {
+    const { element } = await render({ ...view({ status: 'signed_in', account: { id: 'u', email: 'reader@example.org' } }), check: { status: 'ok', totalAvailable } } as ApiKeyCardState)
+    const button = element.querySelector('.ai4s-wallet button')
+    expect(button?.textContent).toBe(expected + ' 积分 ↻')
+    expect(button?.getAttribute('aria-label')).toContain(expected + ' 积分')
+  })
+
   it('shows the account initial once signed in and keeps sign-out one click away', async () => {
-    const state = { ...view({ status: 'signed_in', account: { id: 'u', email: 'reader@example.org' } }), check: { status: 'ok', totalAvailable: 1234.5 } } as ApiKeyCardState
+    const state = { ...view({ status: 'signed_in', account: { id: 'u', email: 'reader@example.org' } }), check: { status: 'ok', totalAvailable: 75634.76760202 } } as ApiKeyCardState
     const { element, actions } = await render(state)
     const trigger = element.querySelector<HTMLButtonElement>('.ai4s-account-trigger')!
-    expect(element.querySelector('.ai4s-wallet')?.textContent).toContain('1,234.5 积分')
-    expect(element.querySelector('.ai4s-wallet a')?.getAttribute('href')).toBe('https://ai4scholar.net/research?view=api&apiTab=purchase&src=dsh_ai4scholar')
+    expect(element.querySelector('.ai4s-wallet')?.textContent).toContain('75,634.77 积分')
+    expect(element.querySelector('.ai4s-wallet a')?.getAttribute('href')).toBe('https://ai4scholar.net/pricing?src=dsh_ai4scholar')
     await act(async () => element.querySelector<HTMLButtonElement>('.ai4s-wallet button')!.click())
     expect(actions.testKey).toHaveBeenCalledOnce()
+    expect(state.check).toMatchObject({ totalAvailable: 75634.76760202 })
     expect(trigger.textContent).toBe('R')
     expect(trigger.getAttribute('aria-label')).toContain('reader@example.org')
     await act(async () => trigger.click())
     expect(actions.loginAccount).not.toHaveBeenCalled()
-    expect(element.textContent).toContain('可用积分 1,234.5')
+    expect(element.textContent).toContain('可用积分 75,634.77')
     expect(element.querySelector('a[href*="apiTab=redeem"]')?.textContent).toBe('兑换积分')
     expect(element.querySelector('a[href*="/community?"]')?.textContent).toContain('用户福利群')
     await act(async () => element.querySelector<HTMLButtonElement>('.ai4s-account-signout')!.click())

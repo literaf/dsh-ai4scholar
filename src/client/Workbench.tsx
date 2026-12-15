@@ -8,6 +8,7 @@ import type { CardStore } from './controller.js'
 import type { InjectedFace } from './plugin-config.js'
 import { UpdateCheck } from './UpdateCheck.js'
 import { NS, walletLabels } from './locales.js'
+import { formatCreditBalance } from '../account/credit-format.js'
 import { WalletLinks } from '../account/Wallet.js'
 import { creditShortage } from '../account/wallet-links.js'
 import type { Ai4ScholarLocaleKey } from './locales.js'
@@ -1027,7 +1028,7 @@ export function Ai4ScholarWorkbench(props: Props) {
                     ? t('wbCharge', { count: formatCount(result.credits.charged) })
                     : ''}
                   {result.credits?.remaining !== undefined
-                    ? ` · ${t('wbRemaining', { count: formatCount(result.credits.remaining) })}`
+                    ? ` · ${t('wbRemaining', { count: formatCreditBalance(result.credits.remaining) })}`
                     : ''}
                 </span>
               </div>

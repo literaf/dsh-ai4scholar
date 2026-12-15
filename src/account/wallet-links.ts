@@ -4,7 +4,11 @@ export type WalletSource = 'ai4scholar' | 'plotfig' | 'fulltext'
 
 /** Fixed destinations. The website verifies its own session and reward eligibility. */
 export function walletUrl(source: WalletSource, action: 'purchase' | 'redeem' | 'community'): string {
-  const path = action === 'community' ? '/community?' : '/research?view=api&apiTab=' + action + '&'
+  const path = {
+    purchase: '/pricing?',
+    redeem: '/research?view=api&apiTab=redeem&',
+    community: '/community?',
+  }[action]
   return 'https://ai4scholar.net' + path + 'src=dsh_' + source
 }
 

@@ -12,6 +12,7 @@ import type {} from '@deepseek-ai/dsh-commands'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import { compact, isRecord, str } from '../paper.js'
 import type { Runtime } from '../runtime.js'
+import { formatCreditBalance } from '../account/credit-format.js'
 import { BALANCE_ROUTE } from '../shared/balance-route.js'
 import type { BalanceRouteResponse } from '../shared/balance-route.js'
 
@@ -80,7 +81,7 @@ export async function fetchBalance(runtime: Runtime, signal: AbortSignal | undef
 export function formatBalance(value: CreditsBalance): string {
   const n = (v: number): string => v.toLocaleString('en-US')
   const lines: string[] = []
-  lines.push(`Credits available: ${n(value.totalAvailable)}`)
+  lines.push(`Credits available: ${formatCreditBalance(value.totalAvailable)}`)
   if (value.keyCreditsUsed !== undefined) lines.push(`API key spent in total: ${n(value.keyCreditsUsed)}`)
   if (value.keyCreditLimit !== undefined) lines.push(`API key cap: ${n(value.keyCreditLimit)}${value.keyCreditsRemaining !== undefined ? ` (${n(value.keyCreditsRemaining)} left)` : ''}`)
   lines.push(`Session spent: ${n(value.sessionTotal)}`)

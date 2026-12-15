@@ -358,7 +358,7 @@ describe.skipIf(!existsSync(BUNDLE))('built client bundle in a module-host emula
     expect(container.querySelector('.ai4s-key-state')?.textContent).toContain('Key configured')
     // The page shows the balance as a number with its unit beside it.
     const balance = () => container!.querySelector('.ai4s-balance')?.textContent
-    expect(balance()).toBe('125credits available')
+    expect(balance()).toBe('125.00credits available')
     expect(container.textContent).toContain('Credit balance')
     await act(async () => { button('Refresh').click() })
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === '/ai4scholar/balance')).toHaveLength(2)
@@ -557,7 +557,7 @@ describe.skipIf(!existsSync(BUNDLE))('built client bundle in a module-host emula
     // Auto-test after save: the balance route was called and its answer is shown with a refresh link.
     await flush()
     expect(balanceCalls).toEqual(['/ai4scholar/balance'])
-    expect(container.textContent).toContain('✓ Key works · 89,419 credits available · 7,472 spent by this key')
+    expect(container.textContent).toContain('✓ Key works · 89,419.00 credits available · 7,472 spent by this key')
     const refresh = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Refresh')!
     await act(async () => { refresh.click() })
     await flush()
@@ -646,14 +646,14 @@ describe.skipIf(!existsSync(BUNDLE))('built client bundle in a module-host emula
     expect(await render(null)).toContain('Checking…')
     expect(await render({ kind: 'error', text: 'AI4Scholar API key is not configured.' })).toContain('AI4Scholar API key is not configured.')
     expect(await render({ kind: 'error', text: 'HTTP 402: INSUFFICIENT_CREDITS' })).toContain('Insufficient Ai4Scholar credits.')
-    expect(container!.querySelector('a[href*="apiTab=purchase"]')).not.toBeNull()
+    expect(container!.querySelector('a[href="https://ai4scholar.net/pricing?src=dsh_ai4scholar"]')).not.toBeNull()
     expect(container!.querySelector('a[href*="apiTab=redeem"]')).not.toBeNull()
     const text = await render({ kind: 'success', text: 'Credits available: 89,419\nPermanent: 89,419\nMember monthly remaining: 0\nAPI key spent in total: 7,472\nSession spent: 0\nAPI key: configured (…33b7)' })
     expect(text).toContain('89,419')
     expect(text).toContain('credits available')
     expect(text).toContain('Spent this session')
     expect(text).toContain('Configured (…33b7)')
-    expect(container!.querySelector('a[href="https://ai4scholar.net/research?view=api&apiTab=purchase&src=dsh_ai4scholar"]')).not.toBeNull()
+    expect(container!.querySelector('a[href="https://ai4scholar.net/pricing?src=dsh_ai4scholar"]')).not.toBeNull()
     expect(container!.querySelector('pre')).toBeNull()
     expect(text).not.toContain('Member monthly')
     expect(text).not.toContain('Permanent')

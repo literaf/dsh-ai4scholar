@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-settings-plugins/client'
 import type { ApiKeyCardState, CardStore } from './controller.js'
+import { formatCreditBalance } from '../account/credit-format.js'
 import { cls } from './styles.js'
 import { revealSavedKey } from './key-reveal.js'
 import type { InjectedFace, PluginConfigView } from './plugin-config.js'
@@ -385,7 +386,7 @@ function KeyCheckRow(props: Ai4ScholarSettingsProps & { state: ApiKeyCardState; 
               ? (
                 <p className={cls.hint}>
                   <span className={cls.balance}>
-                    <span className={cls.balanceNumber}>{check.totalAvailable.toLocaleString('en-US')}</span>
+                    <span className={cls.balanceNumber}>{formatCreditBalance(check.totalAvailable)}</span>
                     <span>{t('creditsAvailable')}</span>
                   </span>
                   {check.keyCreditsUsed !== undefined ? ` · ${t('keySpent', { credits: check.keyCreditsUsed.toLocaleString('en-US') })}` : ''}
@@ -695,7 +696,7 @@ function KeyForm(props: Ai4ScholarSettingsProps & { state: ApiKeyCardState }) {
                   : state.check.status === 'ok'
                     ? (
                       <span className={cls.checkOk}>
-                        {t('keyValid', { credits: state.check.totalAvailable.toLocaleString('en-US') })}
+                        {t('keyValid', { credits: formatCreditBalance(state.check.totalAvailable) })}
                         {state.check.keyCreditsUsed !== undefined ? ` · ${t('keySpent', { credits: state.check.keyCreditsUsed.toLocaleString('en-US') })}` : ''}
                         {state.check.membership !== undefined ? ` · ${state.check.membership}` : ''}
                       </span>

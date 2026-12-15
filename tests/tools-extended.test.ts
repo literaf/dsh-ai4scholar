@@ -88,7 +88,7 @@ describe('credits accounting', () => {
     expect(value).toMatchObject({ totalAvailable: 5000, permanent: 4500, memberMonthlyRemaining: 500, keyCreditsUsed: 120, sessionTotal: 3, membership: { plan: 'pro', status: 'active' } })
     expect('keyCreditLimit' in value).toBe(false)
     const text = textOf(tool.output.render({}, value as never))
-    expect(text).toContain('Credits available: 5,000\nAPI key spent in total: 120\nSession spent: 3')
+    expect(text).toContain('Credits available: 5,000.00\nAPI key spent in total: 120\nSession spent: 3')
     expect(stub.calls.at(-1)?.headers.authorization).toBe('Bearer test-key')
   })
 
@@ -98,7 +98,7 @@ describe('credits accounting', () => {
     const command = fake.commands.get('ai4scholar')!
     const result = await command.handler(invocation())
     expect(result.kind).toBe('success')
-    expect(result.text).toContain('Credits available: 5,000')
+    expect(result.text).toContain('Credits available: 5,000.00')
     expect(result.text).toContain('API key: configured (…-key)')
     const nokey = mount({}, { apiKey: undefined }).commands.get('ai4scholar')!
     const missing = await nokey.handler(invocation())
@@ -580,7 +580,7 @@ describe('auto_cite', () => {
     await expect(tool.execute({ text: 'x'.repeat(120) }, ctxWithAgent())).rejects.toThrow(/no citation points/)
     stub.restore()
     stub = stubFetch(() => ({ status: 402, json: { error: 'INSUFFICIENT_CREDITS', message: '积分不足' } }))
-    await expect(tool.execute({ text: 'x'.repeat(120) }, ctxWithAgent())).rejects.toThrow(/HTTP 402 \(insufficient AI4Scholar credits; top up at https:\/\/ai4scholar\.net\/research\?view=api&apiTab=purchase&src=dsh_ai4scholar\): 积分不足/)
+    await expect(tool.execute({ text: 'x'.repeat(120) }, ctxWithAgent())).rejects.toThrow(/HTTP 402 \(insufficient AI4Scholar credits; top up at https:\/\/ai4scholar\.net\/pricing\?src=dsh_ai4scholar\): 积分不足/)
   })
 })
 

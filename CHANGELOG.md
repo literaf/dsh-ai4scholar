@@ -4,6 +4,13 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-12-15
+
+### Changed
+
+- Show credit balances with two decimal places. Purchase links open the public pricing page and retain the plugin source. Redemption and billing are unchanged.
+- Verified the balance display with simulated data and opened the public pricing page without signing in. No purchases or paid API calls were made.
+
 ## [0.8.6] - 2026-12-15
 
 ### Added

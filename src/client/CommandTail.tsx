@@ -1,3 +1,4 @@
+import { formatCreditBalance } from '../account/credit-format.js'
 import { walletUrl } from '../account/wallet-links.js'
 import { useEffect, useState } from 'react'
 import type { ComponentType } from 'react'
@@ -140,7 +141,7 @@ function CommandTail({ turn, useChat, useSearch, useCard, attachSearch, fillDraf
   return <section className={cls.cmd} aria-label={t('cmdHelp')} data-ai4s-command-tail={turn.turn}>
     <div className={cls.cmdHead}>
       <Ai4ScholarBrand/>
-      <div className={cls.cmdMetrics}>{settings.committed.showCredits && charged !== undefined ? <span>{t('commandCardTurnSpent', { credits: n(charged) })}</span> : null}{settings.committed.showCredits && remaining !== undefined ? <span>{t('resultRemaining', { count: n(remaining) })}</span> : null}</div>
+      <div className={cls.cmdMetrics}>{settings.committed.showCredits && charged !== undefined ? <span>{t('commandCardTurnSpent', { credits: n(charged) })}</span> : null}{settings.committed.showCredits && remaining !== undefined ? <span>{t('resultRemaining', { count: formatCreditBalance(remaining) })}</span> : null}</div>
       {configured === undefined ? null : <span className={cls.cmdPill}>{t(configured ? 'configured' : 'notConfigured')}</span>}
     </div>
     <div className={cls.cmdFoot}>
