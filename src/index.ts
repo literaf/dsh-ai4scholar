@@ -16,6 +16,7 @@ import type {} from '@deepseek-ai/dsh-credentials'
 import { Ai4ScholarClient } from './api-client.js'
 import { buildGuidance } from './prompt.js'
 import { CreditLedger, isLoginExpired, LoginExpiredError, makeCreditsFolder, makeCredentialResolvers } from './runtime.js'
+import { registerWalletNotice } from './account/host.js'
 import { AccountAuth, installAccount } from './account-auth.js'
 import { applyKeyRevealRoute } from './key-reveal.js'
 import { applyWorkbenchRoute } from './workbench.js'
@@ -279,6 +280,9 @@ export function apply(ctx: Context, config: Config): void {
   let account: AccountAuth | undefined
   try { account = installAccount(ctx, baseUrl) } catch { /* Custom non-HTTPS API deployments keep manual-key support. */ }
   const legacyCredentials = makeCredentialResolvers(ctx, resolved.apiKeyEnv)
+  if (account) registerWalletNotice(ctx, account, 'ai4scholar', async () => ({
+    source: 'shared', value: (await account!.view()).status === 'signed_out' ? await legacyCredentials.apiKey() : undefined,
+  }))
   const accessToken = async (): Promise<string | undefined> => {
     try {
       return await account?.accessToken() ?? await legacyCredentials.apiKey()

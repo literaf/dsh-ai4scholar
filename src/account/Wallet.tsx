@@ -1,9 +1,11 @@
 // Shared Ai4Scholar account module. AGPL-3.0-only.
 // Canonical source: dsh-ai4scholar/src/account; sync with scripts/sync-account-module.mjs.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { AccountController, AccountUI } from './client.js'
 import { formatCreditBalance, lowBalance } from './credit-format.js'
 import { creditShortage, walletEvent, walletUrl } from './wallet-links.js'
+import { followWalletLink, useWalletNotice, useWalletRefresh } from './use-wallet.js'
+import type { WalletIdentity } from './wallet-notice.js'
 import type { WalletSource } from './wallet-links.js'
 
 const zh = { purchase: '购买积分', redeem: '兑换积分', community: '用户福利群', unit: '积分', refresh: '刷新积分', low: '余额较低', empty: '积分已用完' }
@@ -13,9 +15,9 @@ const link = { color: 'inherit', fontWeight: 550, textDecoration: 'underline', t
 
 export function WalletLinks({ source, labels = zh, community = false }: WalletProps & { community?: boolean }) {
   return <span style={row}>
-    <a style={link} target="_blank" rel="noopener noreferrer" href={walletUrl(source, 'purchase')}>{labels.purchase}</a>
-    <a style={link} target="_blank" rel="noopener noreferrer" href={walletUrl(source, 'redeem')}>{labels.redeem}</a>
-    {community && <a style={link} target="_blank" rel="noopener noreferrer" href={walletUrl(source, 'community')}>{labels.community} ↗</a>}
+    <a onClick={followWalletLink} style={link} target="_blank" rel="noopener noreferrer" href={walletUrl(source, 'purchase')}>{labels.purchase}</a>
+    <a onClick={followWalletLink} style={link} target="_blank" rel="noopener noreferrer" href={walletUrl(source, 'redeem')}>{labels.redeem}</a>
+    {community && <a onClick={followWalletLink} style={link} target="_blank" rel="noopener noreferrer" href={walletUrl(source, 'community')}>{labels.community} ↗</a>}
   </span>
 }
 
@@ -23,48 +25,24 @@ export function CreditHelp({ error, ...props }: WalletProps & { error: string | 
   return creditShortage(error) ? <WalletLinks {...props}/> : null
 }
 
-export function WalletHeader({ source, labels = zh, balance, refresh, busy, prefix = '' }: WalletProps & {
-  balance: number | undefined; refresh(): void; busy: boolean; prefix?: string
+export function WalletHeader({ source, labels = zh, balance, refresh, busy, identity, prefix = '' }: WalletProps & {
+  balance: number | undefined; refresh(): void; busy: boolean; identity?: WalletIdentity | undefined; prefix?: string
 }) {
   const amount = balance === undefined || !Number.isFinite(balance) ? (busy ? '…' : '—') : formatCreditBalance(balance)
   const low = lowBalance(balance)
-  const returning = useRef(false)
-  const current = useRef({ refresh, busy })
-  useEffect(() => { current.current = { refresh, busy } }, [refresh, busy])
-  useEffect(() => {
-    // Coalesce a batch of results. Never poll, retry a task, or open a page automatically.
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const update = () => {
-      clearTimeout(timer)
-      timer = setTimeout(() => {
-        if (!current.current.busy) current.current.refresh()
-      }, 300)
-    }
-    const resume = () => {
-      if (!returning.current) return
-      returning.current = false
-      update()
-    }
-    window.addEventListener(walletEvent(source), update)
-    window.addEventListener('focus', resume)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener(walletEvent(source), update)
-      window.removeEventListener('focus', resume)
-    }
-  }, [source])
-  const follow = () => { returning.current = true }
-  return <span className="ai4s-wallet" style={{ ...row, gap: 6, maxWidth: '100%' }}>
-    {low && <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap', fontWeight: 600 }}>
+  const root = useWalletRefresh(source, busy, refresh)
+  const { status, follow } = useWalletNotice(source, identity, balance, busy)
+  return <span ref={root} className="ai4s-wallet" style={{ ...row, gap: 6, maxWidth: '100%' }}>
+    {low && <span ref={status} role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap', fontWeight: 600 }}>
       <span aria-hidden="true" style={{ background: '#dd8b1d', width: 7, height: 7, borderRadius: '50%' }}/>
       {balance !== undefined && balance <= 0 ? labels.empty : labels.low}
     </span>}
     <button type="button" title={labels.refresh} aria-label={prefix + amount + ' ' + labels.unit + ' · ' + labels.refresh}
       style={{ font: 'inherit', color: 'inherit', whiteSpace: 'nowrap', border: 0, background: 'transparent', cursor: 'pointer', padding: '5px 2px', fontVariantNumeric: 'tabular-nums' }}
       disabled={busy} onClick={refresh}>{prefix}{amount} {labels.unit} ↻</button>
-    <a href={walletUrl(source, 'purchase')} target="_blank" rel="noopener noreferrer" onClick={follow}
+    <a href={walletUrl(source, 'purchase')} target="_blank" rel="noopener noreferrer" onClick={() => follow('purchase')} onAuxClick={e => { if (e.button === 1) follow('purchase') }}
       style={{ ...link, textDecoration: 'none', padding: '4px 10px', borderRadius: 16, background: low ? 'color-mix(in srgb, #dd8b1d 23%, transparent)' : 'color-mix(in srgb, currentColor 9%, transparent)' }}>{labels.purchase}</a>
-    {low && <a href={walletUrl(source, 'redeem')} target="_blank" rel="noopener noreferrer" onClick={follow} style={link}>{labels.redeem}</a>}
+    {low && <a href={walletUrl(source, 'redeem')} target="_blank" rel="noopener noreferrer" onClick={() => follow('redeem')} onAuxClick={e => { if (e.button === 1) follow('redeem') }} style={link}>{labels.redeem}</a>}
   </span>
 }
 
@@ -88,7 +66,7 @@ function KeyWallet({ source, path, kind }: { source: WalletSource; path: string;
     })()
     return () => abort.abort()
   }, [path, kind, revision])
-  return <WalletHeader source={source} balance={balance} refresh={() => setRevision(n => n + 1)} busy={busy} prefix={kind === 'own' ? '独立 Key · ' : ''}/>
+  return <WalletHeader source={source} identity={{ kind }} balance={balance} refresh={() => setRevision(n => n + 1)} busy={busy} prefix={kind === 'own' ? '独立 Key · ' : ''}/>
 }
 
 export function AccountWallet({ source, path, kind, state, controller }: {
@@ -100,5 +78,5 @@ export function AccountWallet({ source, path, kind, state, controller }: {
   useEffect(() => { if (id) void controller?.credits() }, [controller, id])
   if (kind === 'own' || kind === 'shared') return <KeyWallet key={kind} source={source} path={path} kind={kind}/>
   if (!id) return null
-  return <WalletHeader key={id} source={source} balance={state?.error ? undefined : view?.credits} refresh={() => void controller?.credits()} busy={!!state?.busy || !!view?.pending}/>
+  return <WalletHeader key={id} source={source} identity={{ kind: 'account', account: id }} balance={state?.error ? undefined : view?.credits} refresh={() => void controller?.credits()} busy={!!state?.busy || !!view?.pending}/>
 }

@@ -121,3 +121,75 @@ describe('header account menu', () => {
     expect(element.querySelector('.ai4s-account-trigger')).toBeNull()
   })
 })
+
+describe('visible low-credit reminders', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
+  it('waits for visibility, coalesces repeated impressions, and separates a second low episode', async () => {
+    const handlers = new Map<Element, IntersectionObserverCallback>()
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(target: Element) { handlers.set(target, this.callback) }
+      disconnect() {}
+    })
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList)
+    const network = vi.fn<typeof fetch>().mockRejectedValue(new Error('offline'))
+    vi.stubGlobal('fetch', network)
+    const state = { ...view({ status:'signed_in', account:{ id:'u' } }), check:{ status:'ok',totalAvailable:7 } } as ApiKeyCardState
+    const { element } = await render(state)
+    const status = element.querySelector('[role="status"]')!
+    const intersection = (ratio: number) => handlers.get(status)!([{ isIntersecting: ratio > 0, intersectionRatio: ratio } as IntersectionObserverEntry], {} as IntersectionObserver)
+    intersection(0.2)
+    expect(network).not.toHaveBeenCalled()
+    const visibility = vi.spyOn(document,'visibilityState','get').mockReturnValue('hidden')
+    intersection(1)
+    expect(network).not.toHaveBeenCalled()
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    intersection(1)
+    window.dispatchEvent(new Event('focus'))
+    expect(network).toHaveBeenCalledOnce()
+    const buttons = element.querySelectorAll<HTMLAnchorElement>('.ai4s-wallet a')
+    for (const a of buttons) {
+      a.addEventListener('click', e => e.preventDefault())
+      a.click()
+    }
+    const calls = network.mock.calls.map(([url,opts])=>{
+      expect(url).toBe('/api/ai4scholar/wallet-notice')
+      return JSON.parse(String(opts?.body))
+    })
+    expect(calls.map(c=>c.event)).toEqual(['shown','purchase','redeem'])
+    expect(new Set(calls.map(c=>c.id)).size).toBe(1)
+    buttons[0]!.dispatchEvent(new MouseEvent('auxclick',{bubbles:true,button:2}))
+    expect(network).toHaveBeenCalledTimes(3)
+    buttons[0]!.dispatchEvent(new MouseEvent('auxclick',{bubbles:true,button:1}))
+    expect(JSON.parse(String(network.mock.calls[3]?.[1]?.body))).toEqual({ ...calls[0], event: 'purchase' })
+    expect(calls[0]).toEqual({ event:'shown',kind:'account',account:'u',id:expect.any(String) })
+    expect(buttons[0]?.href).toBe('https://ai4scholar.net/pricing?src=dsh_ai4scholar')
+    vi.spyOn(Date,'now').mockReturnValue(Date.now()+1_800_001)
+    intersection(1)
+    expect(network).toHaveBeenCalledTimes(5)
+    expect(JSON.parse(String(network.mock.calls[4]?.[1]?.body)).id).not.toBe(calls[0].id)
+  })
+  it('remembers a return while busy and refreshes once, without polling', async () => {
+    vi.useFakeTimers()
+    const state = { ...view({ status:'signed_in', account:{ id:'u' } }), check:{ status:'ok',totalAvailable:12 } } as ApiKeyCardState
+    const rootNode = document.createElement('div')
+    document.body.append(rootNode)
+    const app = createRoot(rootNode)
+    const actions = { testKey:vi.fn(),showSettings:vi.fn() }
+    const draw = (busy:boolean)=>act(async()=>app.render(createElement(AccountMenu,{t,state:{...state,busy},actions,onOpen:vi.fn()})))
+    try {
+      await draw(true)
+      const buy=rootNode.querySelector<HTMLAnchorElement>('.ai4s-wallet a')!
+      buy.addEventListener('click',e=>e.preventDefault())
+      buy.click()
+      window.dispatchEvent(new Event('focus'))
+      document.dispatchEvent(new Event('visibilitychange'))
+      vi.advanceTimersByTime(500)
+      expect(actions.testKey).not.toHaveBeenCalled()
+      await draw(false)
+      vi.advanceTimersByTime(120000)
+      expect(actions.testKey).toHaveBeenCalledOnce()
+    } finally { await act(async()=>app.unmount()); rootNode.remove() }
+  })
+})

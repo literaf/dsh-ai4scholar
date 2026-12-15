@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { existsSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import type { CredentialRecord } from '@deepseek-ai/dsh-credentials'
-import { installAccount, resolveAccountToken } from '../src/account/host.js'
+import { installAccount, registerWalletNotice, resolveAccountToken } from '../src/account/host.js'
 const siblings = ['dsh-plotfig', 'dsh-fulltext'].map(name => resolve('..', name, 'lib/account/host.js'))
 const compatRoot = process.env.DSH_COMPAT_ROOT
 const origin = 'https://ai4scholar.net'
@@ -36,12 +36,21 @@ describe.skipIf(!compatRoot || !siblings.every(existsSync))('three independent p
     const tokens = (n: string, id = 'one') => ({ access_token: `ai4s_at_${n.repeat(64)}`, refresh_token: `ai4s_rt_${n.repeat(64)}`, expires_in: 900, account: { id, email: `${id}@test.invalid` } })
     const device = () => Response.json({ device_code: 'd'.repeat(64), user_code: 'ABCDE-FGHJK', verification_uri_complete: `${origin}/connect/dsh?user_code=ABCDE-FGHJK`, expires_in: 600, interval: 5 })
     const auth: ReturnType<typeof installAccount>[] = [], fibers = []
+    const sources = ['ai4scholar','plotfig','fulltext'] as const
     for (const [i, install] of [installAccount, installPlotFig, installFulltext].entries()) {
-      fibers.push(await ctx.plugin({ apply: (child: never) => { auth[i] = install(child, origin, routes[i]) } }, {}))
+      fibers.push(await ctx.plugin({ apply: (child: never) => {
+        const account = install(child, origin, routes[i])
+        auth[i] = account
+        registerWalletNotice(child, account, sources[i]!, async () => ({ source: 'account', value: undefined }))
+      } }, {}))
     }
     const handler = connection.createSharedFetchHandler('/api')
     const { peer } = connection.admit({ headers: { host: 'localhost', origin: 'http://localhost' } })
     const request = (index: number, action?: string, id?: string) => new Request(`http://localhost${routes[index]}`, action ? { method: 'POST', headers: { 'X-Ai4s-Account': '1' }, body: JSON.stringify({ action, id }) } : undefined)
+    const notice = (index: number) => new Request('http://localhost' + routes[index]!.replace('/account','/wallet-notice'), {
+      method: 'POST', headers: { 'X-Ai4s-Account':'1', 'Content-Type':'application/json' },
+      body: JSON.stringify({ id: '903e0c3c-36d9-420d-af0d-35c00571313e', event: 'shown', kind: 'account', account: 'two' }),
+    })
     const call = async (index: number, action?: string, id?: string) => {
       const response = await handler.fetch(request(index, action, id), peer)
       expect(response.status).toBe(200)
@@ -49,7 +58,11 @@ describe.skipIf(!compatRoot || !siblings.every(existsSync))('three independent p
     }
     try {
       expect(auth[0]).toBe(auth[1]); expect(auth[1]).toBe(auth[2])
-      for (let i = 0; i < 3; i++) expect((await handler.fetch(request(i), { principal: { kind: 'guest' } })).status).toBe(403)
+      for (let i = 0; i < 3; i++) {
+        const guest = { principal: { kind: 'guest' } }
+        expect((await handler.fetch(request(i), guest)).status).toBe(403)
+        expect((await handler.fetch(notice(i), guest)).status).toBe(403)
+      }
       network.mockResolvedValueOnce(device())
       const [a,b,c] = await Promise.all([call(0,'start'),call(1,'start'),call(2,'start')])
       expect(a.pending.id).toBe(b.pending.id); expect(b.pending.id).toBe(c.pending.id)
@@ -75,6 +88,9 @@ describe.skipIf(!compatRoot || !siblings.every(existsSync))('three independent p
       await fibers[1].dispose() // Fulltext remains independently usable
       network.mockResolvedValueOnce(Response.json({ credits: { total_available: 42 } }))
       expect((await call(2,'credits')).credits).toBe(42)
+      network.mockResolvedValueOnce(new Response(null, { status: 204 }))
+      expect((await handler.fetch(notice(2), peer)).status).toBe(204)
+      expect(network.mock.calls.at(-1)?.[0]).toBe(origin + '/api/credits/plugin-notice')
       network.mockResolvedValueOnce(Response.json({ ok: true }))
       expect((await call(2,'logout')).status).toBe('signed_out')
       expect(await auth[2]!.accessToken()).toBeUndefined()

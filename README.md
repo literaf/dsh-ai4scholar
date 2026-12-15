@@ -72,11 +72,13 @@ The conversation literature trail remains the place to audit sources used in the
 
 ## Install and get started
 
-Version 0.8.8 supports React 19 in Harness 0.3 and retains React 18 support. You can search for papers and add them to research sets while Zotero is offline.
+Version 0.8.9 supports React 19 in Harness 0.3 and retains React 18 support. You can search for papers and add them to research sets while Zotero is offline.
 
 The workspace header shows your available credits to two decimal places. Click the balance to refresh it. **Buy credits** opens the public pricing page so you can compare plans before signing in. Open your avatar menu or account settings to redeem a code or find the WeChat community.
 
 Below 10 credits, the header highlights the balance and offers both purchase and redemption. It refreshes the balance after searches that report credit usage and when you return from either header link.
+
+When a low-credit header reminder is visible or you click Buy or Redeem on it, the host reports a temporary notice ID, plugin source and event type to Ai4Scholar using the same authentication as a balance check. Ai4Scholar uses the account and event times to measure subsequent paid redemptions and credit use. Reminder records exclude credentials, balances, voucher codes and research content. Returning refreshes the balance without resubmitting a task. Analytics failures do not block the links.
 
 ### DeepSeek Harness Desktop
 

@@ -4,6 +4,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { credentialKey } from '@deepseek-ai/dsh-credentials'
 import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import type { Context } from '@deepseek-ai/cordis'
+import type { WalletSource } from './wallet-links.js'
+import { noticePaths } from './wallet-notice.js'
 import { ACCOUNT_AUTH_ROUTE } from './types.js'
 import { accountDeviceName } from './device-name.js'
 import type { AccountAuthView } from './types.js'
@@ -316,6 +318,47 @@ export function registerKeyBalance(ctx: Context, origin: string, path: string, r
         if (typeof credits === 'number' && Number.isFinite(credits)) return answer({ source, credits })
       } catch { /* Never expose transport errors or credential details to the UI. */ }
       return answer({}, 503)
+    } })
+  })
+}
+
+/** Verify the displayed identity in the host. Only fixed event fields leave it.
+ * With an independent Fulltext key the shared grant is never used for analytics. */
+export function registerWalletNotice(ctx: Context, auth: AccountAuth, source: WalletSource,
+  manual: () => Promise<{ source: string; value: string | undefined }>): void {
+  if (auth.origin !== 'https://ai4scholar.net' && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(auth.origin)) return
+  ctx.inject(['connection'], child => {
+    const connection = child.get('connection') as { fetch?: { register(route: { path: string; methods: string[]; requestBody: 'buffered'; fetch(request: Request): Promise<Response> }): unknown } } | undefined
+    connection?.fetch?.register({ path: noticePaths[source], methods: ['POST'], requestBody: 'buffered', async fetch(request) {
+      const reply = (status: number) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } })
+      if (request.method !== 'POST' || request.headers.get('x-ai4s-account') !== '1') return reply(400)
+      try {
+        const raw = await request.text()
+        if (raw.length > 256) return reply(400)
+        const input: unknown = JSON.parse(raw)
+        if (!object(input) || typeof input.id !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(input.id) ||
+          !['shown', 'purchase', 'redeem'].includes(String(input.event)) || typeof input.event !== 'string' ||
+          Object.keys(input).some(k => !['id','kind','account','event'].includes(k))) return reply(400)
+        const key = await manual()
+        let token: string | undefined
+        if (input.kind === 'account') {
+          if (key.source === 'own' || typeof input.account !== 'string') return reply(409)
+          const current = await auth.view()
+          if (current.status !== 'signed_in' || current.account?.id !== input.account) return reply(409)
+          token = await auth.accessToken()
+          if ((await auth.view()).account?.id !== input.account) return reply(409)
+        } else if ((input.kind === 'shared' || input.kind === 'own') && input.kind === key.source && !('account' in input)) {
+          if (input.kind === 'shared' && (await auth.view()).status !== 'signed_out') return reply(409)
+          token = key.value
+        }
+        if (!token) return reply(409)
+        const response = await fetch(auth.origin + '/api/credits/plugin-notice', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ai4s-Wallet': '1', Authorization: 'Bearer ' + token },
+          redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000),
+          body: JSON.stringify({ id: input.id, event: input.event, source: 'dsh_' + source }),
+        })
+        return reply(response.ok ? 204 : 503)
+      } catch { return reply(503) }
     } })
   })
 }
