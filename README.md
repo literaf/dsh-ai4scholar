@@ -72,7 +72,9 @@ The conversation literature trail remains the place to audit sources used in the
 
 ## Install and get started
 
-Version 0.8.9 supports React 19 in Harness 0.3 and retains React 18 support. You can search for papers and add them to research sets while Zotero is offline.
+When signed out, choose **Switch to free arXiv** if this source is enabled. Review your query before clicking **Search**. The results stay aligned as you resize the window. Press Esc in the research assistant to close it.
+
+Version 0.8.10 supports React 19 in Harness 0.3 and retains React 18 support. You can search for papers and add them to research sets while Zotero is offline.
 
 The workspace header shows your available credits to two decimal places. Click the balance to refresh it. **Buy credits** opens the public pricing page so you can compare plans before signing in. Open your avatar menu or account settings to redeem a code or find the WeChat community.
 

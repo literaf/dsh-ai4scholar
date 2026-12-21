@@ -46,6 +46,44 @@ describe('workbench browser controls', () => {
     }
   })
 
+  it('offers arXiv only when free, carries over the first draft and waits for submit', async () => {
+    const controller = new WorkbenchController()
+    const state = controller.store.getSnapshot()
+    const arxiv = { id: 'arxiv' as const, defaultLimit: 10, maxLimit: 50, needsKey: true }
+    const catalog = {
+      defaultSource: 'semantic-scholar' as const,
+      sources: [{ ...arxiv, id: 'semantic-scholar' as const }, arxiv],
+    }
+    controller.store.set({ ...state, loading: false, catalog, draft: { ...state.draft, query: 'attention' } })
+    const props = workbenchProps(controller, {
+      useCard: select => select({ ref: 'AI4SCHOLAR_API_KEY', loaded: true, configured: false,
+        writable: true, revision: 0, draft: '', busy: false }),
+      chooseSource: source => controller.choose(source),
+    })
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    try {
+      await act(async () => root.render(createElement(Ai4ScholarWorkbench, props)))
+      expect(element.textContent).not.toContain('切换到免费 arXiv')
+      await act(async () => {
+        controller.store.set({ ...controller.store.getSnapshot(),
+          catalog: { ...catalog, sources: [catalog.sources[0]!, { ...arxiv, needsKey: false }] } })
+      })
+      const button = [...element.querySelectorAll('button')].find(b => b.textContent === '切换到免费 arXiv')!
+      await act(async () => button.click())
+      expect(controller.store.getSnapshot()).toMatchObject({ source: 'arxiv', draft: { query: 'attention' } })
+      expect(props.searchWorkbench).not.toHaveBeenCalled()
+      await act(async () => {
+        controller.store.set({ ...controller.store.getSnapshot(), error: 'arXiv search failed: fetch failed' })
+      })
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain('暂时无法连接 arXiv')
+      expect(props.searchWorkbench).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => root.unmount())
+      controller.dispose()
+    }
+  })
+
   it('explains an expired login instead of showing the bare error code', async () => {
     const controller = new WorkbenchController()
     controller.store.set({

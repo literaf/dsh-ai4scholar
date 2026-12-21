@@ -4,6 +4,12 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+## [0.8.10] - 2026-12-21
+
+- Let Escape close the research assistant from its toolbar button or the assistant itself, restoring keyboard focus.
+- Keep the search pane aligned when switching layouts. Bring filters into view on short screens, offer a free arXiv shortcut when signed out, and explain arXiv connection failures in the current language.
+- Tested on Harness Desktop 0.3.0-rc.4. The live arXiv connection failed during the retest. We checked the error message live and replayed ten previously retrieved titles locally to verify the results layout. No paid searches were submitted.
+
 ## [0.8.9] - 2026-12-15
 
 - Measure visible low-credit header reminders and their Buy and Redeem clicks. Return visits refresh the active balance without retrying tasks. Reporting failures do not block navigation.

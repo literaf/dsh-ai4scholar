@@ -79,7 +79,7 @@ export const WORKBENCH_CSS = `
 .ai4s-wb-has-results .ai4s-wb-query-field input{height:44px;padding:10px 40px 10px 14px;font-size:15px}
 .ai4s-wb-has-results .ai4s-wb-search-actions{width:auto;flex-shrink:0}
 .ai4s-wb-has-results .ai4s-wb-cost{margin-right:6px}
-.ai4s-wb-popover{position:absolute;z-index:30;top:calc(100% + 8px);width:320px;max-width:calc(100% - 24px);background:var(--wb-bg);border:1px solid var(--wb-border);border-radius:14px;box-shadow:0 8px 30px #0002,0 2px 6px #0001;overflow:hidden;max-height:min(470px,70vh);overflow-y:auto}
+.ai4s-wb-popover{scroll-margin-block:10px;position:absolute;z-index:30;top:calc(100% + 8px);width:320px;max-width:calc(100% - 24px);background:var(--wb-bg);border:1px solid var(--wb-border);border-radius:14px;box-shadow:0 8px 30px #0002,0 2px 6px #0001;overflow:hidden;max-height:min(470px,70vh);overflow-y:auto}
 .ai4s-wb-popover-filters{left:12px}.ai4s-wb-popover-history{right:12px}
 .ai4s-wb-has-results .ai4s-wb-popover-filters{left:auto;right:12px}
 .ai4s-wb-popover-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 8px 16px;border-bottom:1px solid var(--wb-rule)}
@@ -107,6 +107,9 @@ export const WORKBENCH_CSS = `
 .ai4s-wb-source-hint{font-size:11px;color:var(--wb-muted);padding:10px 2px 0;line-height:1.7}
 .ai4s-wb-status{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--wb-border);background:var(--wb-panel);border-radius:10px;overflow-wrap:anywhere;font-size:12px}
 .ai4s-wb-status .ai4s-wb-button{margin-left:auto;flex-shrink:0}
+.ai4s-wb-source-hint{flex-wrap:wrap}
+.ai4s-wb-source-hint>span:first-child{flex:1 1 270px}
+.ai4s-wb-source-actions{display:flex;gap:8px;flex-wrap:wrap}
 .ai4s-wb-error{color:var(--dsw-alias-state-error-primary,#bb4e45);font-size:12px}
 .ai4s-wb-spinner{display:inline-block;width:13px;height:13px;border:2px solid var(--wb-border);border-top-color:currentColor;border-radius:50%;animation:ai4s-wb-spin 1s linear infinite;flex-shrink:0}
 @keyframes ai4s-wb-spin{to{transform:rotate(360deg)}}

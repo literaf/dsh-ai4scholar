@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { ComponentType, CSSProperties, ReactNode } from 'react'
+import type { ComponentType, CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { Ai4ScholarPluginConfig } from './Card.js'
@@ -637,6 +637,15 @@ export function Ai4ScholarWorkbench(props: Props) {
   const filterButton = useRef<HTMLButtonElement>(null)
   const historyButton = useRef<HTMLButtonElement>(null)
   const assistantButton = useRef<HTMLButtonElement>(null)
+  const closeAssistant = () => {
+    setAssistantOpen(false)
+    assistantButton.current?.focus({ preventScroll: true })
+  }
+  const assistantKeyDown = (event: ReactKeyboardEvent) => {
+    if (!assistantVisible || popover || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    closeAssistant()
+  }
   const popup = useRef<HTMLDivElement>(null)
   const split = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLOListElement>(null)
@@ -647,6 +656,14 @@ export function Ai4ScholarWorkbench(props: Props) {
   const catalog = state.catalog
   const entry = catalog?.sources.find((s) => s.id === state.source)
   const noKey = !!entry?.needsKey && key.loaded && !key.configured && key.auth?.view?.status !== 'signed_in'
+  const freeArxiv = catalog?.sources.some(s => s.id === 'arxiv' && !s.needsKey)
+  const searchError = () => {
+    if (needsCredits) return t('creditShortage')
+    if (state.errorCode === 'UNAVAILABLE') return t('wbUnavailable')
+    if (state.errorCode === 'LOGIN_EXPIRED') return t('wbLoginExpired')
+    if (state.source === 'arxiv' && /^(?:arXiv search failed: )?fetch failed$/i.test(state.error ?? '')) return t('wbArxivConnection')
+    return state.error
+  }
   const selected = result?.items[state.selected]
   const edit = props.editWorkbench
   const pageNumber = page?.request.page ?? Math.floor((page?.request.offset ?? 0) / (page?.request.limit ?? 10)) + 1
@@ -688,6 +705,7 @@ export function Ai4ScholarWorkbench(props: Props) {
     const first =
       popup.current?.querySelector<HTMLElement>('input') ?? popup.current?.querySelector<HTMLElement>('button')
     first?.focus({ preventScroll: true })
+    popup.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     const outside = (event: PointerEvent): void => {
       if (event.target instanceof Node && !popup.current?.contains(event.target) && !trigger?.contains(event.target))
         setPopover(undefined)
@@ -761,7 +779,8 @@ export function Ai4ScholarWorkbench(props: Props) {
             testKey: () => props.testKey(), showSettings,
           }} />
           <ReadingThemePicker t={t} theme={readingTheme} onChange={setReadingTheme} onOpen={() => setPopover(undefined)} />
-          {workspace ? <button type="button" ref={assistantButton} className="ai4s-wb-button ai4s-wb-assistant-trigger" aria-controls={`${id}-assistant`} aria-expanded={assistantVisible} onClick={() => setAssistantOpen(open => !open)}>
+          {workspace ? <button type="button" ref={assistantButton} className="ai4s-wb-button ai4s-wb-assistant-trigger" aria-controls={`${id}-assistant`} aria-expanded={assistantVisible}
+            onKeyDown={assistantKeyDown} onClick={() => setAssistantOpen(open => !open)}>
             <Icon name="assistant" size={16} />{t('wbAssistant')}
           </button> : null}
           <button type="button" className="ai4s-wb-icon-button" title={t('wbSettings')} aria-label={t(settings ? 'wbBack' : 'wbSettings')} onClick={() => settings ? closeSettings() : showSettings()}><Icon name={settings ? 'back' : 'settings'} size={18} /></button>
@@ -975,16 +994,24 @@ export function Ai4ScholarWorkbench(props: Props) {
           ) : null}
           {catalog && !catalog.sources.length ? <p className="ai4s-wb-status">{t('wbNoSources')}</p> : null}
           {noKey ? (
-            <div className="ai4s-wb-status">
+            <div className="ai4s-wb-status ai4s-wb-source-hint">
               <span>{t('wbKeyRequired')}</span>
-              <button type="button" className="ai4s-wb-button" onClick={showSettings}>
-                {t('wbConfigure')}
-              </button>
+              <span className="ai4s-wb-source-actions">
+                {freeArxiv ? (
+                  <button type="button" className="ai4s-wb-button" disabled={state.busy}
+                    onClick={() => { props.chooseSource('arxiv'); input.current?.focus() }}>
+                    {t('wbFreeArxiv')}
+                  </button>
+                ) : null}
+                <button type="button" className="ai4s-wb-button" onClick={showSettings}>
+                  {t('wbConfigure')}
+                </button>
+              </span>
             </div>
           ) : null}
           {state.error ? (
             <div className="ai4s-wb-status ai4s-wb-error" role="alert">
-              <span>{needsCredits ? t('creditShortage') : state.errorCode === 'UNAVAILABLE' ? t('wbUnavailable') : state.errorCode === 'LOGIN_EXPIRED' ? t('wbLoginExpired') : state.error}</span>
+              <span>{searchError()}</span>
               {state.errorCode === 'LOGIN_EXPIRED' ? (
                 <button type="button" className="ai4s-wb-button" onClick={showSettings}>
                   {t('wbConfigure')}
@@ -1232,8 +1259,9 @@ export function Ai4ScholarWorkbench(props: Props) {
       </div>
       {workspace ? <aside id={`${id}-assistant`} className="ai4s-inline-assistant" aria-label={t('wbAssistant')}
         data-open={assistantVisible} aria-hidden={!assistantVisible}
+        onKeyDown={assistantKeyDown}
         ref={node => { node?.toggleAttribute('inert', !assistantVisible) }}>
-        <button type="button" className="ai4s-wb-icon-button ai4s-assistant-collapse" aria-label={t('wsCloseAssistant')} title={t('wsCloseAssistant')} onClick={() => { setAssistantOpen(false); assistantButton.current?.focus({ preventScroll: true }) }}><Icon name="close" size={16} /></button>
+        <button type="button" className="ai4s-wb-icon-button ai4s-assistant-collapse" aria-label={t('wsCloseAssistant')} title={t('wsCloseAssistant')} onClick={closeAssistant}><Icon name="close" size={16} /></button>
         <ResearchAssistant workspace={workspace} copy={assistantCopy(t)} tab={tab} paper={selected} query={state.draft.query} t={t} onSend={text => props.prepareResearchDraft?.(text) ?? Promise.resolve('unavailable')} />
       </aside> : null}
     </main>
