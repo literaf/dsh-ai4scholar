@@ -4,6 +4,8 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+- Explain connection failures in the account UI and point users to the DeepSeek Harness proxy environment or TUN mode when a system proxy is not inherited. Browser-side transport failures now use the same guidance after startup retries.
+
 ## [0.8.11] - 2026-12-28
 
 - Keep the shared account panel in a recovery state while Harness Desktop restarts, retrying the Host before showing a false signed-out state.

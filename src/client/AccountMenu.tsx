@@ -97,7 +97,7 @@ export function AccountMenu({ t, state, actions, onOpen }: PropsLocale<'ai4schol
         </div>
       </> : <>
         <p className="ai4s-account-hint">{t(ui?.busy ? 'accountOpening' : expired ? 'accountExpired' : 'wbAccountIntro')}</p>
-        {ui?.error ? <p className="ai4s-account-hint is-error" role="alert">{t(ui.error === 'access_denied' ? 'accountDenied' : ui.error === 'expired_token' ? 'accountExpired' : 'accountUnavailable')}</p> : null}
+        {ui?.error ? <p className="ai4s-account-hint is-error" role="alert">{t(ui.error === 'access_denied' ? 'accountDenied' : ui.error === 'expired_token' ? 'accountExpired' : ui.error === 'CONNECTION_FAILED' ? 'accountConnectionFailed' : 'accountUnavailable')}</p> : null}
         <div className="ai4s-account-actions">
           <button type="button" className="ai4s-wb-button ai4s-wb-primary" disabled={ui?.busy || !actions.loginAccount} onClick={() => actions.loginAccount?.()}>{t('accountSignIn')}</button>
         </div>

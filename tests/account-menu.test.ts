@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccountMenu } from '../src/client/AccountMenu.js'
+import { AccountGroup } from '../src/client/AccountGroup.js'
 import type { AccountMenuActions } from '../src/client/AccountMenu.js'
 import type { ApiKeyCardState } from '../src/client/controller.js'
 import { zh } from '../src/client/locales.js'
@@ -119,6 +120,28 @@ describe('header account menu', () => {
     await cleanup!(); cleanup = undefined
     ;({ element } = await render(view({ available: false })))
     expect(element.querySelector('.ai4s-account-trigger')).toBeNull()
+  })
+
+  it('explains the DSH proxy setup when the account service cannot be reached', async () => {
+    const state = { ...view({}), auth: { busy: false, error: 'CONNECTION_FAILED', view: { available: true, status: 'signed_out' } } } as ApiKeyCardState
+    const { element } = await render(state)
+    await act(async () => element.querySelector<HTMLButtonElement>('.ai4s-account-trigger')!.click())
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('HTTP_PROXY')
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('TUN')
+  })
+
+  it('shows the same proxy guidance in the Settings account group', async () => {
+    const element = document.createElement('div'); document.body.append(element)
+    const root = createRoot(element)
+    const state = { ...view({}), auth: { busy: false, error: 'CONNECTION_FAILED', view: { available: true, status: 'signed_out' } } } as ApiKeyCardState
+    const props = {
+      t,
+      useCard: <T,>(select: (snapshot: ApiKeyCardState) => T) => select(state),
+      loginAccount: vi.fn(), cancelLogin: vi.fn(), logoutAccount: vi.fn(), switchAccount: vi.fn(), testKey: vi.fn(),
+    }
+    await act(async () => root.render(createElement(AccountGroup, props as never)))
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('HTTP_PROXY')
+    await act(async () => root.unmount()); element.remove()
   })
 })
 

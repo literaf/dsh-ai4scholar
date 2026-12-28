@@ -32,6 +32,7 @@ export type Ai4ScholarLocaleKey =
   | 'accountUnsupported'
   | 'accountLogoutFailed'
   | 'accountDenied'
+  | 'accountConnectionFailed'
   | 'accountUnavailable'
   | 'accountManage'
   | 'accountRefreshCredits'
@@ -206,6 +207,7 @@ export const en: Record<Ai4ScholarLocaleKey, string> = {
   accountUnsupported: "This DSH version cannot store login sessions. Use an API key below.",
   accountLogoutFailed: "Sign-out failed. Retry or revoke access on the website.",
   accountDenied: "Authorization was declined",
+  accountConnectionFailed: "Ai4Scholar could not be reached. Check your network or proxy. With a system proxy, configure HTTP_PROXY and HTTPS_PROXY for DeepSeek Harness, or enable TUN mode.",
   accountUnavailable: "Sign-in is unavailable. Retry or use an API key.",
   accountManage: "Manage authorized devices",
   accountRefreshCredits: "Refresh credits",
@@ -375,6 +377,7 @@ export const zh: Record<Ai4ScholarLocaleKey, string> = {
   accountUnsupported: "当前 DSH 不支持保存登录态，可使用下方 API Key。",
   accountLogoutFailed: "退出未完成，请检查网络后重试，或在网站撤销授权。",
   accountDenied: "已取消网页授权",
+  accountConnectionFailed: "无法连接 Ai4Scholar。请检查网络或代理设置。使用系统代理时，需为 DeepSeek Harness 配置 HTTP_PROXY 和 HTTPS_PROXY，或开启 TUN 模式。",
   accountUnavailable: "登录暂不可用，请重试或使用 API Key。",
   accountManage: "管理已授权设备",
   accountRefreshCredits: "刷新积分",

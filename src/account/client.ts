@@ -6,10 +6,14 @@ export type AccountUI = { view?: AccountAuthView; busy: boolean; error?: string;
 export type AccountRequest = (action?: string, id?: string) => Promise<AccountAuthView>
 export function createAccountRequest(path: string): AccountRequest {
   return async (action, id) => {
-    const response = await fetch(path, { method: action ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'X-Ai4s-Account': '1' },
-      ...(action ? { body: JSON.stringify({ action, ...(id ? { id } : {}) }) } : {}), signal: AbortSignal.timeout(20_000) })
-    const data = await response.json() as { ok: boolean; value: AccountAuthView; code?: string }
+    let response: Response
+    try {
+      response = await fetch(path, { method: action ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Ai4s-Account': '1' },
+        ...(action ? { body: JSON.stringify({ action, ...(id ? { id } : {}) }) } : {}), signal: AbortSignal.timeout(20_000) })
+    } catch { throw new Error('CONNECTION_FAILED') }
+    let data: { ok: boolean; value: AccountAuthView; code?: string }
+    try { data = await response.json() as typeof data } catch { throw new Error('UNAVAILABLE') }
     if (!response.ok || !data.ok) throw new Error(data.code || 'UNAVAILABLE')
     return data.value
   }
@@ -56,12 +60,12 @@ export class AccountController {
     this.update({ ...(this.view ? { view: this.view } : {}), busy: false, error, recovering: false })
     this.schedule()
   }
-  private retryInitialRead(value?: AccountAuthView): void {
+  private retryInitialRead(value?: AccountAuthView, failure = 'UNAVAILABLE'): void {
     const delay = RECOVERY_RETRY_DELAYS_MS[this.recoveryAttempts]
     if (delay === undefined) {
       this.clearRecovery(); this.recoveryAttempts = 0; this.recovering = false
       if (value !== undefined) this.accept(value)
-      else this.fail('UNAVAILABLE')
+      else this.fail(failure)
       return
     }
     this.recoveryAttempts++
@@ -103,9 +107,10 @@ export class AccountController {
       else if (!value.available) this.fail('UNAVAILABLE')
       else this.accept(value)
     }
-    catch { if (revision === this.revision && !this.disposed) {
-      if (this.view === undefined) this.retryInitialRead()
-      else this.fail('UNAVAILABLE')
+    catch (error) { if (revision === this.revision && !this.disposed) {
+      const failure = error instanceof Error ? error.message : 'CONNECTION_FAILED'
+      if (this.view === undefined) this.retryInitialRead(undefined, failure)
+      else this.fail(failure)
     } }
   }
   /** Passive sync also notices changes in other windows and after enabling another plugin. */

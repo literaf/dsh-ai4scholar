@@ -31,7 +31,7 @@ export function AccountGroup(props: Ai4ScholarSettingsProps) {
       </div>}
       {view?.status === 'expired' && <div className={cls.row}><button className={cls.buttonGhost} disabled={ui?.busy} onClick={props.logoutAccount}>{t('accountSignOut')}</button></div>}
       {view?.available === false && <div className={cls.row}><p className={cls.hint}>{t('accountUnsupported')}</p></div>}
-      {ui?.error && <div className={cls.row}><p className={cls.hintError} role="alert">{t(ui.error === 'LOGOUT_FAILED' ? 'accountLogoutFailed' : ui.error === 'access_denied' ? 'accountDenied' : ui.error === 'expired_token' ? 'accountExpired' : 'accountUnavailable')}</p></div>}
+      {ui?.error && <div className={cls.row}><p className={cls.hintError} role="alert">{t(ui.error === 'LOGOUT_FAILED' ? 'accountLogoutFailed' : ui.error === 'access_denied' ? 'accountDenied' : ui.error === 'expired_token' ? 'accountExpired' : ui.error === 'CONNECTION_FAILED' ? 'accountConnectionFailed' : 'accountUnavailable')}</p></div>}
       {active && <div className={`${cls.row} ${cls.rowInline}`}>
         <a className={cls.link} href={view.manageUrl} target="_blank" rel="noopener noreferrer">{t('accountManage')} ↗</a>
         <button className={cls.buttonGhost} disabled={ui?.busy} onClick={props.switchAccount}>{t('accountSwitch')}</button>

@@ -1,8 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AccountController } from '../src/client/account-controller.js'
+import { AccountController, createAccountRequest } from '../src/client/account-controller.js'
 import type { AccountAuthView } from '../src/shared/account-auth.js'
 const pending = (): AccountAuthView => ({ available: true, status: 'pending', pending: { id: 'one', userCode: 'ABCDE-FGHJK', verificationUrl: 'https://ai4scholar.net/connect/dsh', expiresAt: Date.now()+600_000, interval: 5 } })
-afterEach(() => vi.useRealTimers())
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+describe('account request transport errors', () => {
+  it('normalizes a browser-side network failure to CONNECTION_FAILED', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('fetch failed')))
+    await expect(createAccountRequest('/api/ai4scholar/account')()).rejects.toThrow('CONNECTION_FAILED')
+  })
+})
 describe('login UI polling', () => {
   it('polls one chain then stops on success and announces state transitions', async () => {
     vi.useFakeTimers(); const update = vi.fn(), connected = vi.fn(), open = vi.fn()
