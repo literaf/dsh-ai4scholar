@@ -2,7 +2,7 @@
 // Canonical source: dsh-ai4scholar/src/account; sync with scripts/sync-account-module.mjs.
 import { ACCOUNT_AUTH_ROUTE } from './types.js'
 import type { AccountAuthView } from './types.js'
-export type AccountUI = { view?: AccountAuthView; busy: boolean; error?: string }
+export type AccountUI = { view?: AccountAuthView; busy: boolean; error?: string; recovering?: boolean }
 export type AccountRequest = (action?: string, id?: string) => Promise<AccountAuthView>
 export function createAccountRequest(path: string): AccountRequest {
   return async (action, id) => {
@@ -16,6 +16,9 @@ export function createAccountRequest(path: string): AccountRequest {
 }
 export const accountRequest = createAccountRequest(ACCOUNT_AUTH_ROUTE)
 const EVENT = 'ai4scholar:account-changed'
+// A desktop restart can leave the Host route unavailable for a few seconds.
+// Retry only the initial read so a real signed-out response still wins immediately.
+const RECOVERY_RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 8000] as const
 const identity = (v?: AccountAuthView) => `${v?.status ?? ''}:${v?.account?.id ?? ''}:${v?.pending?.id ?? ''}`
 /** One polling chain per view; the host coalesces polling and token refresh across plugins. */
 export class AccountController {
@@ -26,14 +29,22 @@ export class AccountController {
   private busy = false
   private refreshing: Promise<void> | undefined
   private unwatch: (() => void) | undefined
+  private recoveryTimer: ReturnType<typeof setTimeout> | undefined
+  private recoveryAttempts = 0
+  private recovering = false
   constructor(private readonly update: (state: AccountUI) => void, private readonly request: AccountRequest = accountRequest,
     private readonly changed: (view: AccountAuthView) => void = () => {}) {}
   private clear(): void { if (this.timer) clearTimeout(this.timer); this.timer = undefined }
+  private clearRecovery(): void {
+    if (this.recoveryTimer) clearTimeout(this.recoveryTimer)
+    this.recoveryTimer = undefined
+  }
   private accept(view: AccountAuthView): void {
     if (this.disposed) return
     const previous = this.view
+    this.clearRecovery(); this.recoveryAttempts = 0; this.recovering = false
     this.view = view; this.busy = false
-    this.update({ view, busy: false })
+    this.update({ view, busy: false, recovering: false })
     if (identity(previous) !== identity(view)) {
       this.changed(view)
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(EVENT, { detail: this }))
@@ -41,9 +52,27 @@ export class AccountController {
     this.schedule()
   }
   private fail(error: string): void {
-    this.busy = false
-    this.update({ ...(this.view ? { view: this.view } : {}), busy: false, error })
+    this.busy = false; this.recovering = false
+    this.update({ ...(this.view ? { view: this.view } : {}), busy: false, error, recovering: false })
     this.schedule()
+  }
+  private retryInitialRead(value?: AccountAuthView): void {
+    const delay = RECOVERY_RETRY_DELAYS_MS[this.recoveryAttempts]
+    if (delay === undefined) {
+      this.clearRecovery(); this.recoveryAttempts = 0; this.recovering = false
+      if (value !== undefined) this.accept(value)
+      else this.fail('UNAVAILABLE')
+      return
+    }
+    this.recoveryAttempts++
+    this.recovering = true
+    this.update({ ...(this.view ? { view: this.view } : {}), busy: false, recovering: true })
+    this.clearRecovery()
+    const revision = this.revision
+    this.recoveryTimer = setTimeout(() => {
+      this.recoveryTimer = undefined
+      if (revision === this.revision && !this.disposed) void this.refresh()
+    }, delay)
   }
   private schedule(): void {
     this.clear()
@@ -67,12 +96,25 @@ export class AccountController {
   }
   private async read(): Promise<void> {
     const revision = this.revision
-    try { const value = await this.request(); if (revision === this.revision) this.accept(value) }
-    catch { if (revision === this.revision && !this.disposed) this.fail('UNAVAILABLE') }
+    try {
+      const value = await this.request()
+      if (revision !== this.revision) return
+      if (!value.available && this.view === undefined) this.retryInitialRead(value)
+      else if (!value.available) this.fail('UNAVAILABLE')
+      else this.accept(value)
+    }
+    catch { if (revision === this.revision && !this.disposed) {
+      if (this.view === undefined) this.retryInitialRead()
+      else this.fail('UNAVAILABLE')
+    } }
   }
   /** Passive sync also notices changes in other windows and after enabling another plugin. */
   watch(): void {
     if (this.unwatch || this.disposed) return
+    if (this.view === undefined) {
+      this.recovering = true
+      this.update({ busy: this.busy, recovering: true })
+    }
     const refresh = () => { if (!this.view?.pending) void this.refresh() }
     const event = (e: Event) => { if ((e as CustomEvent).detail !== this) void this.refresh() }
     const timer = setInterval(refresh, 10_000)
@@ -83,7 +125,8 @@ export class AccountController {
   async start(open: (url?: string) => void, action: 'start' | 'switch' = 'start'): Promise<void> {
     if (this.disposed || this.busy) { open(); return }
     const revision = ++this.revision
-    this.clear(); this.busy = true; this.update({ ...(this.view ? { view: this.view } : {}), busy: true })
+    this.clear(); this.clearRecovery(); this.recoveryAttempts = 0; this.recovering = false
+    this.busy = true; this.update({ ...(this.view ? { view: this.view } : {}), busy: true, recovering: false })
     try {
       const view = await this.request(action)
       if (revision !== this.revision) { if (view.pending) await this.request('cancel', view.pending.id); open(); return }
@@ -101,12 +144,13 @@ export class AccountController {
   private async action(action: string, id?: string): Promise<void> {
     if (this.disposed) return
     const revision = ++this.revision
-    this.clear(); this.busy = true; this.update({ ...(this.view ? { view: this.view } : {}), busy: true })
+    this.clear(); this.clearRecovery(); this.recoveryAttempts = 0; this.recovering = false
+    this.busy = true; this.update({ ...(this.view ? { view: this.view } : {}), busy: true, recovering: false })
     try { const view = await this.request(action, id); if (revision === this.revision) this.accept(view) }
     catch (error) { if (revision === this.revision && !this.disposed) this.fail(action === 'logout' ? 'LOGOUT_FAILED' : error instanceof Error ? error.message : 'CONNECTION_FAILED') }
   }
   async cancel(): Promise<void> { const id = this.view?.pending?.id; if (id) await this.action('cancel', id); else { ++this.revision; this.clear() } }
   logout(): Promise<void> { return this.action('logout') }
   credits(): Promise<void> { return this.action('credits') }
-  dispose(): void { this.disposed = true; ++this.revision; this.clear(); this.unwatch?.() }
+  dispose(): void { this.disposed = true; ++this.revision; this.clear(); this.clearRecovery(); this.unwatch?.() }
 }

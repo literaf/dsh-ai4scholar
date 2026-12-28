@@ -34,6 +34,25 @@ describe('login UI polling', () => {
 })
 
 describe('shared account synchronization', () => {
+  it('keeps the account in a recovery state while the Host restarts', async () => {
+    vi.useFakeTimers()
+    const update = vi.fn()
+    const request = vi.fn()
+      .mockRejectedValueOnce(new Error('UNAVAILABLE'))
+      .mockResolvedValueOnce({ available: true, status: 'signed_in', account: { id: '1', email: 'one@test' } })
+    const controller = new AccountController(update, request)
+    controller.watch()
+    expect(update.mock.calls[0]?.[0]).toMatchObject({ recovering: true, busy: false })
+    await Promise.resolve(); await Promise.resolve()
+    expect(update.mock.calls.at(-1)?.[0]).toMatchObject({ recovering: true })
+    expect(update.mock.calls.at(-1)?.[0]).not.toHaveProperty('view')
+
+    await vi.advanceTimersByTimeAsync(500)
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(update.mock.calls.at(-1)?.[0]).toMatchObject({ recovering: false, view: { status: 'signed_in' } })
+    controller.dispose()
+  })
+
   it('notices account switches and logout, coalesces reads and stops after disposal', async () => {
     vi.useFakeTimers()
     const changed = vi.fn(), update = vi.fn()

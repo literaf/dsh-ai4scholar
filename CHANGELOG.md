@@ -4,6 +4,10 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
+## [0.8.11] - 2026-12-28
+
+- Keep the shared account panel in a recovery state while Harness Desktop restarts, retrying the Host before showing a false signed-out state.
+
 ## [0.8.10] - 2026-12-21
 
 - Let Escape close the research assistant from its toolbar button or the assistant itself, restoring keyboard focus.
