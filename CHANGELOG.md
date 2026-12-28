@@ -4,7 +4,12 @@ All notable changes to `dsh-ai4scholar` are recorded here. The format follows [K
 
 ## [Unreleased]
 
-- Explain connection failures in the account UI and point users to the DeepSeek Harness proxy environment or TUN mode when a system proxy is not inherited. Browser-side transport failures now use the same guidance after startup retries.
+## [0.8.12] - 2026-12-28
+
+- Explain account connection failures without implying that Ai4Scholar itself requires a proxy. If the current network relies on a macOS system proxy, the UI points users to the DeepSeek Harness HTTP_PROXY and HTTPS_PROXY environment or TUN mode.
+- Normalize browser-side transport failures and preserve the same guidance after startup retries.
+- Automated validation passed with 41 test files, 378 passed and 8 skipped. The local DeepSeek Harness Desktop was restarted and the account settings page restored the shared account and balance without submitting paid work.
+
 
 ## [0.8.11] - 2026-12-28
 

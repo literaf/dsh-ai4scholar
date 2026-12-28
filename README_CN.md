@@ -115,7 +115,7 @@ dsh web
 
 ## 设置
 
-**账号登录：** 入口在工作台右上角，登录后显示为头像，点开可查看积分、切换账号或退出。通过网页授权登录，登录态保存在宿主凭据中，并与 PlotFig、全文搜索共用；可在网站上撤销设备。手动 Key 保留在 **高级设置 · API Key** 中。详见[登录接入说明](docs/website-login.md)。
+**账号登录：** 入口在工作台右上角，登录后显示为头像，点开可查看积分、切换账号或退出。通过网页授权登录；网站登录本身不要求代理。若当前网络依赖 macOS 系统代理，请为 DeepSeek Harness Host 配置 `HTTP_PROXY` 和 `HTTPS_PROXY`，或开启 TUN 模式。登录态保存在宿主凭据中，并与 PlotFig、全文搜索共用；可在网站上撤销设备。手动 Key 保留在 **高级设置 · API Key** 中。详见[登录接入说明](docs/website-login.md)。
 
 ![当前插件设置页：API Key、默认来源、返回条数及结果选项](https://raw.githubusercontent.com/literaf/dsh-ai4scholar/main/docs/settings-card.png)
 

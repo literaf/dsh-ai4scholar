@@ -108,7 +108,7 @@ Open the URL printed in your terminal and configure the plugin as above. For com
 
 ## Settings
 
-**Account login:** the entry sits at the top right of the workbench and shows your avatar once signed in; open it to see credits, switch accounts or sign out. Sign in through the browser; the login is stored in the host credentials and shared with PlotFig and Fulltext, and devices can be revoked on the website. Manual keys remain under **Advanced · API key**. See [login integration](docs/website-login.md).
+**Account login:** the entry sits at the top right of the workbench and shows your avatar once signed in; open it to see credits, switch accounts or sign out. Sign in through the browser; the website login itself does not require a proxy. If the current network relies on a macOS system proxy, configure `HTTP_PROXY` and `HTTPS_PROXY` for the DeepSeek Harness Host or enable TUN mode. The login is stored in the host credentials and shared with PlotFig and Fulltext, and devices can be revoked on the website. Manual keys remain under **Advanced · API key**. See [login integration](docs/website-login.md).
 
 ![Current plugin settings: API key, default sources, result counts, and result options](https://raw.githubusercontent.com/literaf/dsh-ai4scholar/main/docs/settings-card-en.png)
 
